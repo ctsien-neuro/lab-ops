@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""冒烟测试：改完脚本先跑这个，别靠印象。
+
+    python tests/smoke.py
+
+覆盖：初始化、配置发现（向上查找 / LAB_CONFIG / DSH_HOME 的优先级）、
+节内表格定位、设备台账的倒挂与可疑周期、缺小节报警；
+以及 group-protocol 子模块（固定模板 / 新建 / 改版归档 / check）。
+全部通过退出码 0，否则 1。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+SCRIPTS = SKILL / "scripts"
+PY = sys.executable
+
+EXPECTED_FILES = [
+    "lab.config.json",
+    "people/TEAM.md",
+    "people/ALUMNI.md",
+    "ideas/IDEAS.md",
+    "equipment/EQUIPMENT.md",
+    "projects/INDEX.md",
+    "projects/_template/00-立项书.md",
+    "projects/_template/01-档案.md",
+    "projects/_template/02-协议-模板.md",
+]
+
+RESULTS: list[tuple[str, bool, str]] = []
+
+
+def run(script: str, *args: str, cwd: Path | None = None, env: dict | None = None):
+    clean = {k: v for k, v in os.environ.items() if k not in ("LAB_CONFIG", "DSH_HOME")}
+    if env:
+        clean.update(env)
+    proc = subprocess.run(
+        [PY, str(SCRIPTS / script), *args],
+        cwd=str(cwd) if cwd else None,
+        env=clean,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+
+
+def run_protocol(*args: str) -> tuple[int, str]:
+    """调用 lab_protocol.py（group-protocol 子模块的脚本）。"""
+    return run("lab_protocol.py", *args)
+
+
+def case(name: str, ok: bool, detail: str = "") -> None:
+    RESULTS.append((name, ok, detail))
+    mark = "PASS" if ok else "FAIL"
+    print(f"{mark}  {name}")
+    if not ok and detail:
+        print("      " + detail.strip().replace("\n", "\n      ")[:600])
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def equipment_table(rows: str) -> str:
+    return (
+        "# 仪器与设备台账\n\n最后更新：2026-01-01\n\n## 台账\n\n"
+        "| 编号 | 名称 | 类别 | 型号 / 配置 | 位置 | 负责人 | 状态 | 购入 | 保修至 | 上次校准 | 下次校准 | 备注 |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        f"{rows}\n"
+    )
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument(
+        "--workdir",
+        default=None,
+        help="测试用的临时根目录；默认在当前目录下建 .lab-ops-smoke（不用系统 temp，沙箱常不可写）",
+    )
+    ap.add_argument("--keep", action="store_true", help="保留测试产物，方便排查")
+    args = ap.parse_args()
+
+    tmp = Path(args.workdir) if args.workdir else Path.cwd() / ".lab-ops-smoke"
+    if tmp.exists():
+        shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True, exist_ok=True)
+    print(f"测试工作区：{tmp}\n")
+    try:
+        base = tmp / "base"
+        rc, out = run("lab_init.py", "--root", str(base))
+        missing = [p for p in EXPECTED_FILES if not (base / p).exists()]
+        case("init 建出全部文件", rc == 0 and not missing, f"rc={rc} 缺：{missing}")
+        case("init 打印注册方式", "LAB_CONFIG" in out, out[-300:])
+
+        rc, out = run("lab_check.py", cwd=base)
+        case("空库体检通过", rc == 0 and "没有发现问题" in out, f"rc={rc}\n{out[-400:]}")
+        case("配置来源显示为向上查找", "向上查找" in out, out[:300])
+
+        # 配置优先级：DSH_HOME 里有另一份配置，但当前目录是实验室根 → 用实验室那份
+        decoy = tmp / "decoy"
+        write(decoy / "lab.config.json", (base / "lab.config.json").read_text(encoding="utf-8"))
+        rc, out = run("lab_check.py", cwd=base, env={"DSH_HOME": str(decoy)})
+        case("cwd 向上查找优先于 $DSH_HOME", f"向上查找自 {base}" in out, out[:400])
+
+        rc, out = run("lab_check.py", cwd=base, env={"LAB_CONFIG": str(decoy / "lab.config.json")})
+        case("$LAB_CONFIG 优先于 cwd", "$LAB_CONFIG" in out, out[:400])
+
+        # 表格定位：文件前部塞一张字段齐全的诱饵表
+        decoy_lab = tmp / "decoy_lab"
+        shutil.copytree(base, decoy_lab)
+        team = decoy_lab / "people/TEAM.md"
+        team.write_text(
+            "## 概览\n\n| 姓名 | 入学 | 年级 | 预计毕业 |\n| --- | --- | --- | --- |\n"
+            "| 诱饵甲 | 2024-09 | 研三 | 2027-06 |\n\n" + team.read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        rc, out = run("roster.py", "--config", str(decoy_lab / "lab.config.json"))
+        case("节内定位挡住诱饵表", "在校 0 人" in out, out[:400])
+
+        # 设备：日期倒挂算问题
+        bad = tmp / "bad"
+        shutil.copytree(base, bad)
+        write(
+            bad / "equipment/EQUIPMENT.md",
+            equipment_table(
+                "| EQ-1 | 超低温冰箱 | 冷链 | X | 样本室 | 李 | 在用 | 2019-11 | — | 2027-05 | 2026-06 | 倒挂 |"
+            ),
+        )
+        rc, out = run("lab_check.py", cwd=bad)
+        case("设备日期倒挂被抓到", rc == 1 and "倒挂" in out, f"rc={rc}\n{out[-400:]}")
+
+        # 设备：写错年份只算提示，不改退出码
+        far = tmp / "far"
+        shutil.copytree(base, far)
+        write(
+            far / "equipment/EQUIPMENT.md",
+            equipment_table("| EQ-2 | 某装置 | 其他 | X | 角落 | 刘 | 在用 | 2025-01 | — | — | 2035-01 | 写错 |"),
+        )
+        rc, out = run("lab_check.py", cwd=far)
+        case("离谱日期只提示不改退出码", rc == 0 and "仅供参考" in out, f"rc={rc}\n{out[-400:]}")
+
+        # 缺小节 → 结构报警
+        nohead = tmp / "nohead"
+        shutil.copytree(base, nohead)
+        (nohead / "people/TEAM.md").write_text("# 随便什么\n\n没有名单小节。\n", encoding="utf-8")
+        rc, out = run("lab_check.py", cwd=nohead)
+        case("缺「## 名单」小节会报警", rc == 1 and "缺「## 名单」小节" in out, f"rc={rc}\n{out[-400:]}")
+
+        # 回归：H1 标题以「课题」开头时，不能把「## 课题一览」的表格切走
+        h1 = tmp / "h1"
+        shutil.copytree(base, h1)
+        (h1 / "projects/张三/痛觉敏化").mkdir(parents=True)
+        write(h1 / "projects/张三/痛觉敏化/01-档案.md", "# 档案\n")
+        write(
+            h1 / "projects/INDEX.md",
+            "# 课题索引\n\n## 说明\n\n没什么。\n\n## 课题一览\n\n"
+            "| 学生 | 课题名 | 目录 | 状态 | 一句话摘要 | 最后更新 |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| 张三 | 痛觉敏化 | 张三/痛觉敏化 | 构思 | 测试用 | 2026-12-01 |\n",
+        )
+        rc, out = run("lab_check.py", cwd=h1)
+        case("H1 以「课题」开头不影响读表", "课题 1 个" in out and "没有这一行" not in out, f"rc={rc}\n{out[-400:]}")
+
+        # 学制覆盖：硕博连读 5 年，不能被当成超期或算错毕业
+        five = tmp / "five"
+        shutil.copytree(base, five)
+        write(
+            five / "people/TEAM.md",
+            "# 实验室成员名单\n\n名单更新：2026-12-08\n\n## 名单\n\n"
+            "| 姓名 | 拼音 | 缩写 | 姓氏 | 入学 | 学制 | 年级（2026-12） | 预计毕业 |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| 硕博甲 | Shuo Bojia | SBJ | 硕 | 2024-09 | 5 | 研三 | 2029-06 |\n"
+            "| 普通乙 | Pu Tongyi | PTY | 普 | 2024-09 | — | 研三 | 2027-06 |\n",
+        )
+        rc, out = run("lab_check.py", cwd=five)
+        rc2, out2 = run("roster.py", "--config", str(five / "lab.config.json"))
+        case(
+            "学制列覆盖默认年数",
+            rc == 0 and "超过" not in out and rc2 == 0 and "（5 年）" in out2,
+            f"check rc={rc} roster rc={rc2}\n{out[-300:]}\n{out2[-400:]}",
+        )
+
+        # 结题归档：预览不动文件，--apply 才移动并改索引
+        arch = tmp / "arch"
+        shutil.copytree(base, arch)
+        pdir = arch / "projects/张三/痛觉敏化"
+        write(pdir / "01-档案.md", "# 档案\n")
+        write(
+            arch / "projects/INDEX.md",
+            "# 课题索引\n\n最后更新：2026-12-01\n\n## 课题一览\n\n"
+            "| 学生 | 课题名 | 目录 | 状态 | 一句话摘要 | 最后更新 |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| 张三 | 痛觉敏化 | 张三/痛觉敏化 | 实验 | 测试用 | 2026-12-01 |\n\n"
+            "## 已结题\n\n| 学生 | 课题名 | 结题时间 | 产出 | 目录 |\n"
+            "| --- | --- | --- | --- | --- |\n| — | （暂无） | — | — | — |\n",
+        )
+        cfgp = str(arch / "lab.config.json")
+        rc, out = run("lab_archive.py", "--project", "张三/痛觉敏化", "--date", "2027-06", "--config", cfgp)
+        case("结题预览不动文件", rc == 0 and pdir.exists() and "预览" in out, f"rc={rc}\n{out[-400:]}")
+
+        rc, out = run(
+            "lab_archive.py", "--project", "张三/痛觉敏化", "--date", "2027-06",
+            "--output", "论文一篇", "--apply", "--config", cfgp,
+        )
+        moved = arch / "projects/_archive/张三-痛觉敏化"
+        idx_text = (arch / "projects/INDEX.md").read_text(encoding="utf-8")
+        backups = list((arch / "projects").glob("INDEX.md.bak-*"))
+        case(
+            "结题归档：移动目录并改索引",
+            rc == 0 and moved.exists() and not pdir.exists()
+            and "_archive/张三-痛觉敏化" in idx_text and "2027-06" in idx_text
+            and "| 张三 | 痛觉敏化 | 张三/痛觉敏化 |" not in idx_text
+            and len(backups) == 1,
+            f"rc={rc} 移动到={moved.exists()} 原目录={pdir.exists()} 备份={len(backups)}\n{idx_text[-500:]}",
+        )
+
+        # 身份区分：博士按博一计、博士后不排年级也不推毕业
+        roles = tmp / "roles"
+        shutil.copytree(base, roles)
+        write(
+            roles / "people/TEAM.md",
+            "# 实验室成员名单\n\n名单更新：2026-12-08\n\n## 名单\n\n"
+            "| 姓名 | 拼音 | 缩写 | 姓氏 | 身份 | 入学 | 学制 | 年级（2026-12） | 预计毕业 |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| 博士甲 | Bo Shi | BS | 博 | 博士 | 2025-09 | — | 博二 | 2029-06 |\n"
+            "| 博后乙 | Bo Hou | BH | 侯 | 博士后 | 2025-09 | — | — | — |\n",
+        )
+        rc, out = run("roster.py", "--config", str(roles / "lab.config.json"))
+        rc2, out2 = run("lab_check.py", cwd=roles)
+        case(
+            "博士按身份计年级、博士后不排年级",
+            rc == 0 and "博二" in out and "博后乙 | 博士后" in out.replace("  ", " ")
+            and "超过" not in out2 and rc2 == 0,
+            f"roster rc={rc} check rc={rc2}\n{out[-500:]}\n{out2[-300:]}",
+        )
+        # 自定义：身份与状态词表都能改，不用动代码
+        custom = tmp / "custom"
+        shutil.copytree(base, custom)
+        custom_cfg = custom / "lab.config.json"
+        data = json.loads(custom_cfg.read_text(encoding="utf-8"))
+        data["roles"]["直博"] = {"prefix": "博", "years": 5, "student": True}
+        data["vocabularies"]["project_status"] = ["立案", "推进", "收尾"]
+        custom_cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        write(
+            custom / "people/TEAM.md",
+            "# 实验室成员名单\n\n名单更新：2026-12-08\n\n## 名单\n\n"
+            "| 姓名 | 拼音 | 缩写 | 姓氏 | 身份 | 入学 | 学制 | 年级（2026-12） | 预计毕业 |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| 直博甲 | Zhi Bojia | ZBJ | 直 | 直博 | 2022-09 | — | 博五 | 2027-06 |\n",
+        )
+        write(custom / "projects/李四/自定义课题/01-档案.md", "# 档案\n")
+        write(
+            custom / "projects/INDEX.md",
+            "# 课题索引\n\n最后更新：2026-12-01\n\n## 课题一览\n\n"
+            "| 学生 | 课题名 | 目录 | 状态 | 一句话摘要 | 最后更新 |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| 李四 | 自定义课题 | 李四/自定义课题 | 推进 | 测试 | 2026-12-01 |\n",
+        )
+        rc, out = run("lab_check.py", cwd=custom)
+        rc2, out2 = run("roster.py", "--config", str(custom_cfg))
+        case(
+            "自定义身份与状态词表生效",
+            rc == 0 and "博五" in out2 and "不在约定取值内" not in out,
+            f"check rc={rc} roster rc={rc2}\n{out[-400:]}\n{out2[-400:]}",
+        )
+
+        # 升级检查：数据文件少了模板里的列要能报出来
+        old = tmp / "old"
+        shutil.copytree(base, old)
+        team_old = old / "people/TEAM.md"
+        text = team_old.read_text(encoding="utf-8")
+        text = text.replace("| 姓名 | 拼音 | 缩写 | 姓氏 | 身份 | 入学 | 学制 | 年级", "| 姓名 | 拼音 | 缩写 | 姓氏 | 入学 | 年级")
+        text = text.replace("| --- | --- | --- | --- | --- | --- | --- | --- | --- |", "| --- | --- | --- | --- | --- | --- | --- | --- |")
+        text = text.replace("| — | — | — | — | — | — | — | — | — |", "| — | — | — | — | — | — | — |")
+        team_old.write_text(text, encoding="utf-8")
+        rc, out = run("lab_check.py", "--upgrade", cwd=old)
+        case(
+            "升级检查能列出缺列",
+            rc == 0 and "身份" in out and "学制" in out and "缺列" in out,
+            f"rc={rc}\n{out[-400:]}",
+        )
+
+        # 批量打包：只对含 make_dist.py 的包有意义（公开版没有这个脚本）
+        if (SCRIPTS / "make_dist.py").exists():
+            # 批量打包：一份名单出多份，台账逐行追加
+            batch_dir = tmp / "batch"
+            batch_dir.mkdir(parents=True, exist_ok=True)
+            (batch_dir / "名单.tsv").write_text(
+                "# 内测名单\n张三（某大学）\n王五（某医院）\tB-005\n", encoding="utf-8"
+            )
+            rc, out = run(
+                "make_dist.py", "--batch", str(batch_dir / "名单.tsv"), "--owner", "测试PI",
+                "--out", str(batch_dir / "dist"), "--ledger", str(batch_dir / "dist" / "l.tsv"),
+            )
+            z1 = (batch_dir / "dist" / "lab-ops-v1.0-B-001.zip").exists()
+            z2 = (batch_dir / "dist" / "lab-ops-v1.0-B-005.zip").exists()
+            led = batch_dir / "dist" / "l.tsv"
+            rows_ok = led.exists() and len(led.read_text(encoding="utf-8").strip().splitlines()) == 3
+            case("批量打包：名单出多份 + 台账逐行", rc == 0 and z1 and z2 and rows_ok, f"rc={rc} B-001={z1} B-005={z2}\n{out[-400:]}")
+        else:
+            print("SKIP  批量打包（公开版不含 make_dist.py）")
+
+        # 增量打包：只对含 make_dist.py 的包有意义（公开版没有这个脚本）
+        if (SCRIPTS / "make_dist.py").exists():
+            # 增量打包：加人只补新的，已发过的不重发
+            inc = tmp / "inc"
+            inc.mkdir(parents=True, exist_ok=True)
+            lst = inc / "r.tsv"
+            lst.write_text("# 名单\n甲老师\n乙老师\n", encoding="utf-8")
+            rc1, _ = run("make_dist.py", "--batch", str(lst), "--owner", "测试PI",
+                         "--out", str(inc / "d"), "--ledger", str(inc / "d" / "l.tsv"))
+            first = (inc / "d" / "lab-ops-v1.0-B-002.zip").exists()
+            lst.write_text("# 名单\n甲老师\n乙老师\n丙老师\n", encoding="utf-8")
+            rc2, out2 = run("make_dist.py", "--batch", str(lst), "--owner", "测试PI",
+                            "--out", str(inc / "d"), "--ledger", str(inc / "d" / "l.tsv"))
+            new3 = (inc / "d" / "lab-ops-v1.0-B-003.zip").exists()
+            led = inc / "d" / "l.tsv"
+            rows = len(led.read_text(encoding="utf-8").strip().splitlines()) if led.exists() else 0
+            no_dup = "B-001" not in out2.split("本次新生成")[-1]
+            case("增量打包：加人只补新编号", rc1 == 0 and rc2 == 0 and first and new3 and rows == 4 and no_dup,
+                 f"rc={rc1}/{rc2} B-002={first} B-003={new3} 台账行={rows}\n{out2[-400:]}")
+        else:
+            print("SKIP  增量打包（公开版不含 make_dist.py）")
+
+        guard = tmp / "guard"
+        shutil.copytree(base, guard)
+        cfg_path = guard / "lab.config.json"
+        data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        data["collaboration"] = {"mode": "pi-only"}
+        cfg_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        rc_closed, out_closed = run(
+            "lab_guard.py", "--path", "projects/张三/痛觉敏化/00-立项书.md", "--config", str(cfg_path)
+        )
+        rc_open, out_open = run(
+            "lab_guard.py", "--path", "projects/张三/痛觉敏化/00-立项书.md", "--config", str(base / "lab.config.json")
+        )
+        case(
+            "守卫按协作模式判断",
+            rc_closed == 1 and "需要 PI 确认" in out_closed and rc_open == 0,
+            f"pi-only rc={rc_closed}\n{out_closed}\nopen rc={rc_open}",
+        )
+
+        # 分发打包：只对「未盖章的主包」有意义——公开版没有脚本，已发出的副本不能再打
+        master_notice = SCRIPTS.parent / "NOTICE.md"
+        can_package = (
+            (SCRIPTS / "make_dist.py").exists()
+            and master_notice.exists()
+            and "{{TO}}" in master_notice.read_text(encoding="utf-8")
+        )
+        if not can_package:
+            print("SKIP  分发打包（公开版不含 make_dist.py，或这份副本已盖过章）")
+        else:
+            dist = tmp / "dist"
+            ledger = dist / "ledger.tsv"
+            rc, out = run(
+                "make_dist.py", "--to", "测试实验室", "--id", "B-TEST",
+                "--owner", "测试PI", "--out", str(dist), "--ledger", str(ledger),
+            )
+            zip_path = dist / "lab-ops-v1.0-B-TEST.zip"
+            detail = f"rc={rc}\n{out[-500:]}"
+            ok = rc == 0 and zip_path.exists()
+            if ok:
+                with zipfile.ZipFile(zip_path) as zf:
+                    names = zf.namelist()
+                    notice = zf.read("NOTICE.md").decode("utf-8")
+                    lic = zf.read("LICENSE").decode("utf-8")
+                ok = (
+                    "测试实验室" in notice
+                    and "B-TEST" in notice
+                    and "测试PI" in lic
+                    and "{{" not in notice
+                    and not any(n.endswith("lab.config.json") or n.endswith(".pyc") for n in names)
+                    and ledger.exists()
+                    and "B-TEST" in ledger.read_text(encoding="utf-8")
+                )
+                detail = f"条目数={len(names)} 通知含接收方={'测试实验室' in notice}\n{out[-300:]}"
+            case("分发打包：盖章到人且不含本机配置", ok, detail)
+        # ---------------- group-protocol 子模块（lab-ops 的功能之一，不是独立 skill） ----------------
+        std = tmp / "protocol" / "实验资源" / "组内标准"
+        std.mkdir(parents=True, exist_ok=True)
+        # 1. new：固定模板、目录/文件名同名、v1、loc 正确
+        rc, out = run_protocol("new", "--standards-dir", str(std), "--category", "测试分类",
+                      "--name", "02-协议-测试写作", "--title", "测试写作 Protocol",
+                      "--date", "2026-12-23", "--change", "初稿：测试结构", "--why", "冒烟测试")
+        f = std / "测试分类" / "02-协议-测试写作" / "02-协议-测试写作.md"
+        text = f.read_text(encoding="utf-8") if f.exists() else ""
+        case("new 生成文件", rc == 0 and f.exists(), out)
+        case("new 无 {{}} 残留", "{{" not in text and "}}" not in text)
+        case("new 头部字段齐全",
+             all(k in text for k in ("| 版本 | v1 |", "| 日期 | 2026-12-23 |", "| 文件状态 | 现行版 |",
+                                     "| 维护位置 | `实验资源/组内标准/测试分类/02-协议-测试写作/` |")),
+             text[:500])
+        case("new 末尾有变更记录 v1 行",
+             "## 变更记录" in text and "| v1 | 2026-12-23 | 初稿：测试结构 | 冒烟测试 |" in text)
+
+        # 2. check 通过
+        rc, out = run_protocol("check", "--standards-dir", str(std))
+        case("check 通过", rc == 0 and "0 个错误" in out, out)
+
+        # 3. 放两个假的旧导出，minor 改版会移进 归档
+        f.with_suffix(".docx").write_bytes(b"fake docx")
+        f.with_suffix(".pdf").write_bytes(b"fake pdf")
+        rc, out = run_protocol("revise", str(f), "--level", "minor", "--change", "补充细节",
+                      "--why", "组会讨论", "--date", "2026-12-24")
+        arc = f.parent / "归档" / "02-协议-测试写作-2026-12-23-v1.md"
+        newtext = f.read_text(encoding="utf-8")
+        case("revise minor 成功", rc == 0 and arc.exists(), out)
+        case("旧版归档存在且标已归档",
+             arc.exists() and "| 版本 | v1 |" in arc.read_text(encoding="utf-8")
+             and "| 文件状态 | 已归档 |" in arc.read_text(encoding="utf-8"))
+        case("现行版变 v1.1 且日期更新",
+             "| 版本 | v1.1 |" in newtext and "| 日期 | 2026-12-24 |" in newtext)
+        case("变更记录追加 v1.1 行",
+             "| v1.1 | 2026-12-24 | 补充细节 | 组会讨论 |" in newtext)
+        case("旧 docx/pdf 移入归档",
+             (arc.parent / "02-协议-测试写作-2026-12-23-v1.docx").exists()
+             and not f.with_suffix(".docx").exists()
+             and not f.with_suffix(".pdf").exists())
+
+        # 4. check 通过
+        rc, out = run_protocol("check", "--standards-dir", str(std))
+        case("改版后 check 通过", rc == 0 and "0 个错误" in out, out)
+
+        # 5. major
+        rc, out = run_protocol("revise", str(f), "--level", "major", "--change", "重写流程",
+                      "--why", "适用面变了", "--date", "2026-12-25")
+        arc2 = f.parent / "归档" / "02-协议-测试写作-2026-12-24-v1.1.md"
+        newtext = f.read_text(encoding="utf-8")
+        case("revise major 成功并归档 v1.1", rc == 0 and arc2.exists(), out)
+        case("现行版变 v2.0", "| 版本 | v2.0 |" in newtext and "| 日期 | 2026-12-25 |" in newtext)
+        case("归档的旧版仍是 v1.1",
+             arc2.exists() and "| 版本 | v1.1 |" in arc2.read_text(encoding="utf-8"))
+
+        # 6. 重复 new 被拒
+        rc, out = run_protocol("new", "--standards-dir", str(std), "--name", "02-协议-测试写作",
+                      "--title", "测试写作 Protocol")
+        case("重复 new 被拒", rc != 0 and "已存在" in out, out)
+
+        # 7. check 能抓到坏文件
+        bad = std / "02-协议-坏例子"
+        bad.mkdir()
+        (bad / "02-协议-坏例子.md").write_text("# 坏例子\n\n没有元数据表\n", encoding="utf-8")
+        rc, out = run_protocol("check", "--standards-dir", str(std))
+        case("check 能抓到坏文件", rc == 1 and "缺字段" in out, out)
+
+        # 8. list 正常
+        rc, out = run_protocol("list", "--standards-dir", str(std))
+        case("list 正常", rc == 0 and "v2.0" in out, out)
+
+    finally:
+        if args.keep:
+            print(f"\n保留测试产物：{tmp}")
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    failed = [r for r in RESULTS if not r[1]]
+    print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} 通过")
+    if failed:
+        print("失败项：" + "、".join(r[0] for r in failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    except Exception:
+        pass
+    raise SystemExit(main())

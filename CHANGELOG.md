@@ -1,0 +1,60 @@
+# 变更记录
+
+## v1.0（2026-12-08）
+
+首个公开发布版。
+
+**四套记录**
+
+- 人员：在校名单与毕业生名录，年级按入学年月重算，毕业是转档不是删除
+- 课题：索引 + 每课题一个目录（立项书 / 档案 / 协议 / 记录 / 归档），结题归档
+- 灵感：收件箱，四条件齐了才升格成课题
+- 设备：主台账 + 单机档案，所有「下次*」列自动识别到期
+
+**组内标准 Protocol（内置 group-protocol 子模块）**
+
+- 固定模板成文：七字段元数据表 + 编号章节 + 变更记录四列表（`assets/templates/group-protocol.md`）
+- 用 `scripts/lab_protocol.py` 新建、改版、体检；旧版自动进 `归档/` 并更新版本号与变更记录
+- 细则见 `references/group-protocol.md`、`references/group-protocol-conventions.md`、`references/group-protocol-authoring.md`
+
+**可配置**
+
+- 学制（硕士 / 博士年数）、身份词表（可自定义「直博」这类）
+- 状态词表（课题、设备、灵感三套）
+- 文件路径、协作模式（open / file / field / pi-only）
+- 设备周期默认值（`assets/equipment-defaults.json`，是数据文件）
+
+**脚本**
+
+- `lab_init.py` 建骨架 / 新建课题，幂等，永不覆盖
+- `lab_check.py` 全库体检，退出码 1 表示有活要干；`--upgrade` 对比模板列出数据文件缺的新列
+- `roster.py` 只查人员
+- `lab_equip.py` 设备周期建议与审计
+- `lab_archive.py` 结题归档，默认预览，改索引前自动备份
+- `lab_guard.py` 写前按协作模式判断
+- `lab_protocol.py`：group-protocol 子模块——new / revise / check / list（模板成文、命名、归档、改版）
+
+**文档**
+
+- `SKILL.md` 给 agent 的路由与通则
+- `QUICKSTART.md` 给 PI 的一页上手
+- `INSTALL.md` 安装、接管、升级
+- `references/` 七个模块的细则与「什么可以改，什么别改」
+- 内置 group-protocol 子模块：`实验资源/组内标准/` 的 Protocol 生成与改版（不另装）
+
+**测试**
+
+- `tests/smoke.py` 38 条，覆盖初始化、配置优先级、节内定位、设备校验、归档、守卫、自定义词表，以及 group-protocol 子模块（模板 / 新建 / 改版归档 / 体检）
+- `tests/desensitize.py` 用本实验室数据当基线反查泄露，分发前必跑
+- `tests/preflight.py` 分发前全身体检：结构 / 许可 / 变体隔离 / 引用 / 编码 / 平台耦合 / 版本
+
+**许可**
+
+- MIT 许可，署名为唯一要求
+- `README.md`：给 GitHub 首页的一页说明
+
+**已知边界**
+
+- 多人同时编辑同一文件会互相覆盖，只靠变更记录事后发现
+- 博士后与其他身份不排年级、不推毕业，进出走人工
+- `field` 协作模式靠节内标注执行，脚本只能提醒
