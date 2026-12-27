@@ -1,8 +1,8 @@
-# 组内标准 Protocol（group-protocol 子模块）
+# 组内标准 Protocol（group-protocol）
 
 把一次讨论沉淀成**组内标准 Protocol**：一份学生能照做、能转发、能长期维护的 Markdown。
 它和 lab-ops 的「课题协议」（`课题/<人>/<课题>/02-协议-*.md`）不是一回事：
-这里管的是 `实验资源/组内标准/` 下的通用标准。它是 lab-ops 的一个子模块，入口是 lab-ops 的 `SKILL.md`，不再单独安装。
+这里管的是 `实验资源/组内标准/` 下的通用标准。它是 lab-ops 的五个记录模块之一，与人员、课题、灵感、设备并列，入口是 lab-ops 的 `SKILL.md`。
 
 ## 触发
 

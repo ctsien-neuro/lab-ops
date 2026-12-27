@@ -6,7 +6,7 @@
 
 覆盖：初始化、配置发现（向上查找 / LAB_CONFIG / DSH_HOME 的优先级）、
 节内表格定位、设备台账的倒挂与可疑周期、缺小节报警；
-以及 group-protocol 子模块（固定模板 / 新建 / 改版归档 / check）。
+以及 group-protocol 模块（固定模板 / 新建 / 改版归档 / check）。
 全部通过退出码 0，否则 1。
 """
 
@@ -57,7 +57,7 @@ def run(script: str, *args: str, cwd: Path | None = None, env: dict | None = Non
 
 
 def run_protocol(*args: str) -> tuple[int, str]:
-    """调用 lab_protocol.py（group-protocol 子模块的脚本）。"""
+    """调用 lab_protocol.py（group-protocol 模块的脚本）。"""
     return run("lab_protocol.py", *args)
 
 
@@ -388,7 +388,7 @@ def main() -> int:
                 )
                 detail = f"条目数={len(names)} 通知含接收方={'测试实验室' in notice}\n{out[-300:]}"
             case("分发打包：盖章到人且不含本机配置", ok, detail)
-        # ---------------- group-protocol 子模块（lab-ops 的功能之一，不是独立 skill） ----------------
+        # ---------------- group-protocol 模块（lab-ops 的功能之一，不是独立 skill） ----------------
         std = tmp / "protocol" / "实验资源" / "组内标准"
         std.mkdir(parents=True, exist_ok=True)
         # 1. new：固定模板、目录/文件名同名、v1、loc 正确

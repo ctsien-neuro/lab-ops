@@ -4,11 +4,9 @@
 
 **GitHub：** <https://github.com/ctsien-neuro/lab-ops> · **作者：** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-实验室记录骨架：**人员名单 · 课题 · 灵感收件箱 · 仪器台账**，四套纯 Markdown 记录，配一组只读校验脚本。
+实验室记录骨架：**人 · 事 · 思 · 器 · 规**——人员名单、课题、灵感收件箱、仪器台账、组内标准 Protocol；五套纯 Markdown 记录，配一组只读校验脚本。
 
 给 PI 用。数据存在你自己的电脑上，不联网，不进数据库；出问题用记事本就能改。
-
-内置 **group-protocol 子模块**：管 `实验资源/组内标准/` 下的通用 Protocol——把刚才讨论写成 Protocol、命名、存档、改版。不用另装，入口见 `references/group-protocol.md`。
 
 ## 它做什么
 
@@ -20,9 +18,9 @@
 | 设备 | 主台账 + 可选单机档案 | 所有「下次*」列的到期项、日期倒挂 |
 | 组内标准 Protocol | `实验资源/组内标准/` 下的通用 Protocol（模板成文、命名、归档、改版） | 文件夹与文件同名、七字段、版本/日期/变更记录一致 |
 
-## 组内标准 Protocol（group-protocol 子模块）
+## 组内标准 Protocol
 
-讨论完，说一句「把刚才讨论写成 protocol 并归档」，agent 就按固定模板成文、命名、存进 `实验资源/组内标准/`；
+**group-protocol** 是第五套记录，和人员、课题、灵感、设备并列。讨论完，说一句「把刚才讨论写成 protocol 并归档」，agent 就按固定模板成文、命名、存进 `实验资源/组内标准/`；
 改版时旧版进 `归档/`、版本号 +1、变更记录追加一行。规则见 `references/group-protocol.md`，
 命令是 `scripts/lab_protocol.py`（new / revise / check / list）。
 
@@ -34,7 +32,7 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.0-public.zip`；也可以 `git clone`）。
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.1-public.zip`；也可以 `git clone`）。
 
 把 `lab-ops/` 放进 agent 的技能目录：
 
@@ -58,9 +56,9 @@ python scripts/lab_check.py
 SKILL.md            agent 读的：路由与通则
 QUICKSTART.md       人读的：一页上手
 INSTALL.md          安装 / 接管 / 升级 / 分发前检查
-references/         七个模块的细则、可改与不可改的边界（含 group-protocol）
+references/         各模块的细则、可改与不可改的边界（含 group-protocol）
 scripts/            init / check / roster / equip / archive / guard / lab_protocol
-tests/              smoke.py（38 条，覆盖全部功能，含 group-protocol 子模块）、
+tests/              smoke.py（38 条，覆盖全部功能，含 group-protocol 模块）、
                     preflight.py（发布前体检）、desensitize.py（脱敏）
 assets/templates/   空模板、课题目录骨架与 group-protocol 模板
 ```

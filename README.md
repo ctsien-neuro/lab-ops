@@ -4,11 +4,9 @@
 
 **GitHub:** <https://github.com/ctsien-neuro/lab-ops> · **Author:** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-Lab records in plain Markdown: **people · projects · ideas · equipment**, plus a set of read-only validation scripts.
+Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, plus a set of read-only validation scripts.
 
 Built for PIs. Data stays on your own computer — no network, no database, no LLM calls. If something looks wrong, open the file in Notepad and fix it.
-
-Built-in **group-protocol submodule**: manage lab-wide standard Protocols under `实验资源/组内标准/` — turn a just-finished discussion into a Protocol, name it, file it, and revise it with version history. No separate install; see `references/group-protocol.md`.
 
 ## What it does
 
@@ -20,9 +18,9 @@ Built-in **group-protocol submodule**: manage lab-wide standard Protocols under 
 | Equipment | Master ledger + optional per-instrument files | Due dates in every "next…" column; reversed dates |
 | Group Protocols | Lab-wide Protocols under `实验资源/组内标准/` (fixed template, naming, archive, versioning) | Folder/file name match; seven metadata fields; version/date/change-log consistency |
 
-## Group Protocols (group-protocol submodule)
+## Group Protocols
 
-After a discussion settles, just say:
+**group-protocol** is the fifth record book, alongside people, projects, ideas and equipment. After a discussion settles, just say:
 
 > Turn the discussion above into a Protocol and file it.
 
@@ -36,7 +34,7 @@ The agent writes it in the fixed template, names it, and stores it under `实验
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.0-public.zip`; `git clone` works too).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.1-public.zip`; `git clone` works too).
 
 Put the `lab-ops/` folder in your agent's skills directory:
 
@@ -60,9 +58,9 @@ Read `QUICKSTART.md` first (one page for PIs; the detailed in-repo docs are curr
 SKILL.md            agent-facing routing and general rules
 QUICKSTART.md       one-page hands-on guide for PIs
 INSTALL.md          install / adopt / upgrade / pre-release checks
-references/         detailed rules for the seven modules (incl. group-protocol), and what may or may not be changed
+references/         detailed rules for every module (incl. group-protocol), and what may or may not be changed
 scripts/            init / check / roster / equip / archive / guard / lab_protocol
-tests/              smoke.py (38 cases, covers all features incl. the group-protocol submodule),
+tests/              smoke.py (38 cases, covers all features incl. the group-protocol module),
                     preflight.py (pre-release check), desensitize.py (privacy scan)
 assets/templates/   empty templates, project folder skeleton, group-protocol template
 ```

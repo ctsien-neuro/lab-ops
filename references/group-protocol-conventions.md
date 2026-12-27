@@ -1,6 +1,6 @@
 # 组内标准 Protocol 的约定（硬规则）
 
-这一份是 lab-ops 的 group-protocol 子模块「规矩」。和组内已有 Protocol 的实际结构对得上。
+这一份是 lab-ops 五个记录模块之一 group-protocol 的「规矩」。和组内已有 Protocol 的实际结构对得上。
 
 ## 1. 放在哪
 

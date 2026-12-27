@@ -1,21 +1,25 @@
 # 变更记录
 
+## v1.1（2026-12-27）
+
+文档措辞修订，无功能变更。
+
+- 统一把 group-protocol 表述为 lab-ops 的**第五个记录模块**，与人员、课题、灵感、设备并列；简称「人、事、思、器、规」
+- 去掉 README / SKILL.md / QUICKSTART.md / references / CITATION.cff 中「子模块 / submodule / 独立安装」等旧说法
+- 中文 README 增加「人 · 事 · 思 · 器 · 规」简称；英文 README 同步为 five record books
+- 功能、脚本、数据格式、命令、测试均无变化（tests/smoke.py 38/38）
+
 ## v1.0（2026-12-08）
 
 首个公开发布版。
 
-**四套记录**
+**五套记录**
 
 - 人员：在校名单与毕业生名录，年级按入学年月重算，毕业是转档不是删除
 - 课题：索引 + 每课题一个目录（立项书 / 档案 / 协议 / 记录 / 归档），结题归档
 - 灵感：收件箱，四条件齐了才升格成课题
 - 设备：主台账 + 单机档案，所有「下次*」列自动识别到期
-
-**组内标准 Protocol（内置 group-protocol 子模块）**
-
-- 固定模板成文：七字段元数据表 + 编号章节 + 变更记录四列表（`assets/templates/group-protocol.md`）
-- 用 `scripts/lab_protocol.py` 新建、改版、体检；旧版自动进 `归档/` 并更新版本号与变更记录
-- 细则见 `references/group-protocol.md`、`references/group-protocol-conventions.md`、`references/group-protocol-authoring.md`
+- 组内标准 Protocol（group-protocol）：固定模板成文（七字段元数据表 + 编号章节 + 变更记录四列表）；用 `scripts/lab_protocol.py` 新建、改版、体检，旧版自动进 `归档/` 并更新版本号与变更记录；细则见 `references/group-protocol.md`、`references/group-protocol-conventions.md`、`references/group-protocol-authoring.md`
 
 **可配置**
 
@@ -32,19 +36,19 @@
 - `lab_equip.py` 设备周期建议与审计
 - `lab_archive.py` 结题归档，默认预览，改索引前自动备份
 - `lab_guard.py` 写前按协作模式判断
-- `lab_protocol.py`：group-protocol 子模块——new / revise / check / list（模板成文、命名、归档、改版）
+- `lab_protocol.py`：group-protocol 模块——new / revise / check / list（模板成文、命名、归档、改版）
 
 **文档**
 
 - `SKILL.md` 给 agent 的路由与通则
 - `QUICKSTART.md` 给 PI 的一页上手
 - `INSTALL.md` 安装、接管、升级
-- `references/` 七个模块的细则与「什么可以改，什么别改」
-- 内置 group-protocol 子模块：`实验资源/组内标准/` 的 Protocol 生成与改版（不另装）
+- `references/` 各模块的细则与「什么可以改，什么别改」
+- group-protocol 模块：`实验资源/组内标准/` 的 Protocol 生成与改版
 
 **测试**
 
-- `tests/smoke.py` 38 条，覆盖初始化、配置优先级、节内定位、设备校验、归档、守卫、自定义词表，以及 group-protocol 子模块（模板 / 新建 / 改版归档 / 体检）
+- `tests/smoke.py` 38 条，覆盖初始化、配置优先级、节内定位、设备校验、归档、守卫、自定义词表，以及 group-protocol 模块（模板 / 新建 / 改版归档 / 体检）
 - `tests/desensitize.py` 用本实验室数据当基线反查泄露，分发前必跑
 - `tests/preflight.py` 分发前全身体检：结构 / 许可 / 变体隔离 / 引用 / 编码 / 平台耦合 / 版本
 

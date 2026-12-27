@@ -81,7 +81,7 @@ agent 会按 `references/group-protocol.md` 的固定模板成文、命名，放
 - 「组里现在有哪几个课题」→ 列出索引里的课题与状态
 - 「加个新生，叫……」→ 按模板补一行
 - 「这台离心机什么时候该维护」→ 查台账并算到期
-- 「把刚才讨论写成 protocol 并归档」→ 按 group-protocol 子模块成文并归档
+- 「把刚才讨论写成 protocol 并归档」→ 按 group-protocol 模块的规则成文并归档
 
 agent 会自己加载 `lab-ops` 技能、跑体检、按协作模式判断能不能写。
 
