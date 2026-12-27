@@ -16,7 +16,7 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 | Projects | One index + one folder per project (proposal / project file / protocols / records / archive) | Index ↔ folder consistency; stale project files |
 | Ideas | Idea inbox; a thought is promoted to a project only when all four conditions are met | Pending ideas older than 90 days |
 | Equipment | Master ledger + optional per-instrument files | Due dates in every "next…" column; reversed dates |
-| Group Protocols | Lab-wide Protocols under `实验资源/组内标准/` (fixed template, naming, archive, versioning) | Folder/file name match; seven metadata fields; version/date/change-log consistency |
+| Group Protocols | Lab-wide standard Protocols in the configured group-standards directory (fixed template, naming, archive, versioning) | Folder/file name match; seven metadata fields; version/date/change-log consistency |
 
 ## Group Protocols
 
@@ -24,7 +24,7 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 
 > Turn the discussion above into a Protocol and file it.
 
-The agent writes it in the fixed template, names it, and stores it under `实验资源/组内标准/`. On revision, the old version moves to `归档/`, the version number is bumped, and a change-log row is appended. Rules: `references/group-protocol.md`. Commands: `scripts/lab_protocol.py` (`new` / `revise` / `check` / `list`).
+The agent writes it in the fixed template, names it, and stores it in the configured group-standards directory. On revision, the old version moves to the archive subfolder, the version number is bumped, and a change-log row is appended. Rules: `references/group-protocol.md`. Commands: `scripts/lab_protocol.py` (`new` / `revise` / `check` / `list`).
 
 ## What it does not do
 
@@ -34,7 +34,7 @@ The agent writes it in the fixed template, names it, and stores it under `实验
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.1-public.zip`; `git clone` works too).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.2-public.zip`; `git clone` works too).
 
 Put the `lab-ops/` folder in your agent's skills directory:
 

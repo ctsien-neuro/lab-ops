@@ -1,5 +1,13 @@
 # 变更记录
 
+## v1.2（2026-12-27）
+
+仅英文 README 措辞修正，无功能变更。
+
+- 英文 README 不再夹中文目录名：`实验资源/组内标准/` 改为 "the configured group-standards directory"，`归档/` 改为 "the archive subfolder"
+- 英文 README 除语言切换链接外不含中文
+- 版本号、Release 文件名、CITATION 同步到 v1.2
+
 ## v1.1（2026-12-27）
 
 文档措辞修订，无功能变更。

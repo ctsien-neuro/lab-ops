@@ -32,7 +32,7 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.1-public.zip`；也可以 `git clone`）。
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.2-public.zip`；也可以 `git clone`）。
 
 把 `lab-ops/` 放进 agent 的技能目录：
 
