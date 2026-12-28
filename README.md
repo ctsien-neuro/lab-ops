@@ -50,7 +50,7 @@ The agent writes it in the fixed template, names it, and stores it in the config
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.2-public.zip`; `git clone` works too).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.3-public.zip`; `git clone` works too).
 
 Put the `lab-ops/` folder in your agent's skills directory:
 

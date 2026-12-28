@@ -32,9 +32,9 @@
 | --- | --- |
 | ![全库体检](docs/showcase/codex/zh/01-health-check.png) | ![人员与毕业](docs/showcase/codex/zh/02-people-and-graduation.png) |
 
-| 打开我的脑洞（课题） | 灵感收件箱 |
+| 课题总览 | 灵感收件箱 |
 | --- | --- |
-| ![打开我的脑洞](docs/showcase/codex/zh/03-project-board.png) | ![灵感收件箱](docs/showcase/codex/zh/04-idea-inbox.png) |
+| ![课题总览](docs/showcase/codex/zh/03-project-board.png) | ![灵感收件箱](docs/showcase/codex/zh/04-idea-inbox.png) |
 
 | 设备到期 | 组内标准 Protocol |
 | --- | --- |
@@ -48,7 +48,7 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.2-public.zip`；也可以 `git clone`）。
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.3-public.zip`；也可以 `git clone`）。
 
 把 `lab-ops/` 放进 agent 的技能目录：
 

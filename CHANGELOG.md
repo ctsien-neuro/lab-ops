@@ -1,5 +1,14 @@
 # 变更记录
 
+## v1.3（2026-12-28）
+
+展示素材与文档更新，无功能变更。
+
+- 新增 Codex 桌面 App 风格的中英双语使用效果图：`docs/showcase/codex/zh/`（中文 6 张）与 `docs/showcase/codex/en/`（英文 6 张）
+- 英文 README 增加 `In action — Codex desktop-style demo`，中文 README 增加 `使用效果（Codex 桌面 App 风格演示）`；各语言只引用本语言图片
+- 新增 `docs/social-preview-1280x640.png`；GitHub 仓库 Social preview 设为该全英文图
+- 更新版本号、README 下载文件名与 CITATION 到 v1.3；功能、脚本、数据格式与测试均无变化
+
 ## v1.2（2026-12-27）
 
 仅英文 README 措辞修正，无功能变更。
