@@ -24,6 +24,22 @@
 改版时旧版进 `归档/`、版本号 +1、变更记录追加一行。规则见 `references/group-protocol.md`，
 命令是 `scripts/lab_protocol.py`（new / revise / check / list）。
 
+## 使用效果（Codex 桌面 App 风格演示）
+
+> 以下为 Codex 桌面 App 风格的模拟演示图，不是 OpenAI 官方截图；姓名、课题与设备均为虚构示例。
+
+| 全库体检 | 人员与毕业 |
+| --- | --- |
+| ![全库体检](docs/showcase/codex/zh/01-health-check.png) | ![人员与毕业](docs/showcase/codex/zh/02-people-and-graduation.png) |
+
+| 打开我的脑洞（课题） | 灵感收件箱 |
+| --- | --- |
+| ![打开我的脑洞](docs/showcase/codex/zh/03-project-board.png) | ![灵感收件箱](docs/showcase/codex/zh/04-idea-inbox.png) |
+
+| 设备到期 | 组内标准 Protocol |
+| --- | --- |
+| ![设备到期](docs/showcase/codex/zh/05-equipment-due.png) | ![组内标准 Protocol](docs/showcase/codex/zh/06-group-protocol.png) |
+
 ## 它不做什么
 
 - 不替你做判断。它管记录，不管人。
@@ -61,6 +77,8 @@ scripts/            init / check / roster / equip / archive / guard / lab_protoc
 tests/              smoke.py（38 条，覆盖全部功能，含 group-protocol 模块）、
                     preflight.py（发布前体检）、desensitize.py（脱敏）
 assets/templates/   空模板、课题目录骨架与 group-protocol 模板
+docs/showcase/      Codex 桌面 App 风格演示图（虚构数据，分 zh/ 与 en/）
+docs/               social-preview-1280x640.png（英文社交预览图）
 ```
 
 ## 定制

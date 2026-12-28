@@ -26,6 +26,22 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 
 The agent writes it in the fixed template, names it, and stores it in the configured group-standards directory. On revision, the old version moves to the archive subfolder, the version number is bumped, and a change-log row is appended. Rules: `references/group-protocol.md`. Commands: `scripts/lab_protocol.py` (`new` / `revise` / `check` / `list`).
 
+## In action — Codex desktop-style demo
+
+> Codex-style mock screens, not official OpenAI screenshots. Names, projects and equipment are fictional.
+
+| Lab health check | People & graduation |
+| --- | --- |
+| ![Lab health check](docs/showcase/codex/en/01-health-check.png) | ![People & graduation](docs/showcase/codex/en/02-people-and-graduation.png) |
+
+| Project board | Idea inbox |
+| --- | --- |
+| ![Project board](docs/showcase/codex/en/03-project-board.png) | ![Idea inbox](docs/showcase/codex/en/04-idea-inbox.png) |
+
+| Equipment due | Group Protocol |
+| --- | --- |
+| ![Equipment due](docs/showcase/codex/en/05-equipment-due.png) | ![Group Protocol](docs/showcase/codex/en/06-group-protocol.png) |
+
 ## What it does not do
 
 - It does not make decisions for you. It keeps records; it doesn't manage people.
@@ -63,6 +79,8 @@ scripts/            init / check / roster / equip / archive / guard / lab_protoc
 tests/              smoke.py (38 cases, covers all features incl. the group-protocol module),
                     preflight.py (pre-release check), desensitize.py (privacy scan)
 assets/templates/   empty templates, project folder skeleton, group-protocol template
+docs/showcase/      Codex desktop-style demo screens (fictional data) — zh/ and en/
+docs/               social-preview-1280x640.png
 ```
 
 ## Customization
