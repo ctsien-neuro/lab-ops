@@ -1,5 +1,35 @@
 # 变更记录
 
+## v2.0（2026-12-30）
+
+Plugin-First 双模架构升级、「人 · 事 · 思 · 器 · 规」五套记录底层彻底统一、新增离线只读插件看板（Lab Ops Dashboard）与严格白名单防泄露分发体系。
+
+**五套记录彻底平权（第五模块「规」全链路打通）**
+
+- `lab_common.py` 的 `DEFAULT_PATHS` 正式加入 `"group_standards": "protocols"`；接管未写该字段的 v1.x 旧配置时自动兼容已有的 `实验资源/组内标准/`
+- `lab_init.py` 初始化新实验室时同步建出 `protocols/` 目录并写入 `lab.config.json`
+- `lab_protocol.py` 复用 `lab_common` 统一配置查找优先级，新增 `--config` 参数，支持空目录 0 错误体检，修正 `维护位置` 相对根目录推导
+- `lab_check.py` 全库体检一次过完五套记录（汇总行与 `--json` 的 `counts.protocols` 同步纳入组内标准份数，元数据/变更记录错误计入阻塞项）
+- `lab_guard.py` 在 `file` 协作模式下按路径区分「组内标准 Protocol」（PI 定稿确认，退出码 `1`）与课题内「`02-协议-*`」（学生起草、提醒 PI 审，退出码 `0`）
+
+**Plugin-First 双模架构与离线只读看板（Lab Ops Dashboard）**
+
+- 仓库根升级为标准插件结构（`plugin.json`、`assets/logo.svg`、`rules/AGENTS.md`、`mcp_config.json`、`mcp/`），单源 Skill 本体位于 `skills/lab-ops/`（兼容 Google Antigravity、DeepSeek Harness、Codex 及通用 Agent Skills 平台）
+- 新增纯 Python 3.8+ 标准库实现的本地只读 MCP Server（`mcp/lab_ops_mcp.py`，零 `pip install`、零联网）与 100% 离线单文件自包含看板（`mcp/dashboard.html`，SEP-1865 `ui://`）：
+  - 支持 Google Antigravity 右侧边栏（`aux_pane`）与左侧导航全页（`global`）打开 `Lab Ops` 看板，一览体检待办、成员与毕业、在研与结题课题、灵感收件箱、仪器到期及组内标准 Protocol
+  - 严守只读边界（Read-Only Lens）：不直接改写磁盘文件，点击待办仅把建议指令回填对话区，经 `lab_guard.py` 与 PI 确认后才落盘；在 DSH / Codex CLI 等非 UI 宿主上自动降级返回五模块结构化只读 Markdown 摘要
+
+**防泄露与三模式最小白名单分发**
+
+- `tests/desensitize.py` 支持无参数独立通用隐私扫描（绝对路径、用户目录、未放行邮箱、手机号、内网 IP、常见 Token/密钥）与 `--against-dir` 外部目录基线反查
+- `tests/preflight.py` 升级为 `repo` / `plugin-dist` / `skill-dist` 三模式严格白名单校验，新增 `plugin.json`、`mcp_config.json` 与看板零外链 CDN 硬校验
+- 新增 `tests/pack_dist.py` 双目标白名单打包器，一次生成 `lab-ops-v2.0-skill.zip`（扁平独立 Skill 包，与 v1.x 目录结构完全一致）与 `lab-ops-v2.0-google-plugin.zip`（最小插件包）
+- `tests/smoke.py` 扩展至 51 条用例
+
+**v1.x → v2.0 升级说明**
+
+- 实验室数据目录与 `lab.config.json` **零改动**；Zip 安装用户下载 `lab-ops-v2.0-skill.zip` 覆盖原技能目录即可；此前直接 `git clone` 到技能目录的用户详见 `INSTALL.md` 迁移说明
+
 ## v1.3（2026-12-28）
 
 展示素材与文档更新，无功能变更。

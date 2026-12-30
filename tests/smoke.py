@@ -593,13 +593,17 @@ def main() -> int:
         skill_clean = (
             "lab-ops/SKILL.md" in skill_names
             and "lab-ops/plugin.json" not in skill_names
+            and "lab-ops/mcp_config.json" not in skill_names
             and not any(
-                n.startswith(("lab-ops/tests/", "lab-ops/docs/", "lab-ops/.agents/", "lab-ops/.git/"))
+                n.startswith(("lab-ops/tests/", "lab-ops/docs/", "lab-ops/.agents/", "lab-ops/.git/", "lab-ops/mcp/"))
                 for n in skill_names
             )
         )
         plugin_clean = (
             "lab-ops/plugin.json" in plugin_names
+            and "lab-ops/mcp_config.json" in plugin_names
+            and "lab-ops/mcp/lab_ops_mcp.py" in plugin_names
+            and "lab-ops/mcp/dashboard.html" in plugin_names
             and "lab-ops/assets/logo.svg" in plugin_names
             and "lab-ops/rules/AGENTS.md" in plugin_names
             and "lab-ops/skills/lab-ops/SKILL.md" in plugin_names
@@ -673,6 +677,122 @@ def main() -> int:
             "preflight plugin-dist 拦截 plugin.json 未知顶层字段",
             rc == 1 and "unexpectedField" in out,
             out[-500:],
+        )
+
+        # ---------------- V2.0 本地只读 MCP Server 与离线看板协议 ----------------
+        mcp_script = REPO / "mcp" / "lab_ops_mcp.py"
+        mcp_lab = tmp / "mcp_lab"
+        shutil.copytree(base, mcp_lab)
+        run_protocol(
+            "new",
+            "--config", str(mcp_lab / "lab.config.json"),
+            "--name", "02-协议-看板测试",
+            "--title", "看板测试 Protocol",
+            "--date", "2026-12-28",
+        )
+        empty_cwd = tmp / "no_cfg_dir"
+        empty_cwd.mkdir(parents=True, exist_ok=True)
+
+        rpc_lines = [
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}),
+            json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {"uri": "ui://lab-ops/dashboard.html"}}),
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "open_dashboard", "arguments": {"config_path": str(mcp_lab)}},
+            }),
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {"name": "open_dashboard", "arguments": {}},
+            }),
+        ]
+        clean_env = {k: v for k, v in os.environ.items() if k not in ("LAB_CONFIG", "DSH_HOME")}
+        clean_env["DSH_HOME"] = str(empty_cwd)
+        mcp_proc = subprocess.run(
+            [PY, str(mcp_script)],
+            input="\n".join(rpc_lines) + "\n",
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        rpc_resps = {
+            obj["id"]: obj
+            for line in (mcp_proc.stdout or "").splitlines()
+            if line.strip()
+            for obj in [json.loads(line)]
+            if isinstance(obj, dict) and "id" in obj
+        }
+
+        # 1. initialize + tools/list
+        init_ok = rpc_resps.get(1, {}).get("result", {}).get("serverInfo", {}).get("name") == "lab-ops-dashboard"
+        tools_list = rpc_resps.get(2, {}).get("result", {}).get("tools", [])
+        open_tool = next((t for t in tools_list if t.get("name") == "open_dashboard"), {})
+        eps = open_tool.get("_meta", {}).get("com.google.antigravity/ui", {}).get("entrypoints", [])
+        ep_types = {e.get("type") for e in eps if isinstance(e, dict)}
+        case(
+            "MCP 暴露只读 open_dashboard 及侧边栏/全页入口",
+            mcp_proc.returncode == 0
+            and init_ok
+            and open_tool.get("annotations", {}).get("readOnlyHint") is True
+            and open_tool.get("_meta", {}).get("ui", {}).get("resourceUri") == "ui://lab-ops/dashboard.html"
+            and {"aux_pane", "global"} <= ep_types,
+            f"rc={mcp_proc.returncode} ep={ep_types}",
+        )
+
+        # 2. resources/read 返回离线单文件 HTML
+        res_contents = rpc_resps.get(3, {}).get("result", {}).get("contents", [])
+        html_doc = res_contents[0].get("text", "") if res_contents else ""
+        http_scheme = "http" + "://"
+        https_scheme = "https" + "://"
+        case(
+            "MCP resources/read 返回离线单文件看板（零外链）",
+            bool(res_contents)
+            and res_contents[0].get("mimeType") == "text/html;profile=mcp-app"
+            and "ui/initialize" in html_doc
+            and http_scheme not in html_doc
+            and https_scheme not in html_doc,
+            f"len={len(html_doc)}",
+        )
+
+        # 3. tools/call open_dashboard 返回五套记录快照 + Markdown 优雅降级摘要
+        call_res = rpc_resps.get(4, {}).get("result", {})
+        sc = call_res.get("structuredContent", {})
+        md_fallback = (call_res.get("content") or [{}])[0].get("text", "")
+        case(
+            "MCP open_dashboard 聚合五模块只读快照与非 UI 降级摘要",
+            sc.get("configured") is True
+            and sc.get("counts", {}).get("protocols") == 1
+            and all(k in sc for k in ("people", "projects", "ideas", "equipment", "protocols"))
+            and "组内标准 **1** 份" in md_fallback,
+            md_fallback[:400],
+        )
+
+        # 4. 无配置时优雅返回引导状态 + preflight 拦截看板外链 CDN
+        unconf_sc = rpc_resps.get(5, {}).get("result", {}).get("structuredContent", {})
+        if pjson.exists():
+            pdata.pop("unexpectedField", None)
+            pjson.write_text(json.dumps(pdata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        dash_copy = staged_plugin / "mcp" / "dashboard.html"
+        rc_cdn = 0
+        out_cdn = ""
+        if dash_copy.exists():
+            fake_cdn = https_scheme + "cdn.example.invalid/sdk.js"
+            dash_copy.write_text(dash_copy.read_text(encoding="utf-8") + f"\n<!-- {fake_cdn} -->\n", encoding="utf-8")
+            rc_cdn, out_cdn = run_test_tool(
+                "preflight.py", "--variant", "public", "--target", "plugin-dist", "--root", str(staged_plugin)
+            )
+        case(
+            "MCP 无配置优雅引导且 preflight 拦截看板外链 URL",
+            unconf_sc.get("configured") is False and rc_cdn == 1 and "离线自包含" in out_cdn,
+            f"unconf={unconf_sc.get('configured')} rc_cdn={rc_cdn}\n{out_cdn[-400:]}",
         )
 
     finally:

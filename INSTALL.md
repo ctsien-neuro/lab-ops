@@ -4,7 +4,7 @@
 
 **分发前确认包里没有你自己的 `lab.config.json` 和数据文件。**它含本机绝对路径；数据文件含学生姓名与课题。使用 `python tests/pack_dist.py --format all --out dist` 会按最小运行集白名单分别生成两份干净的分发包（均不含 `tests/`、`docs/`、`.git/` 与本地开发文件）：
 
-- `lab-ops-v<版本>-google-plugin.zip`：Google Antigravity 插件包（含 `plugin.json`、`assets/logo.svg`、`rules/AGENTS.md`、`skills/lab-ops/` 与基础文档）
+- `lab-ops-v<版本>-google-plugin.zip`：Google Antigravity 插件包（含 `plugin.json`、`mcp_config.json`、`mcp/` 离线只读看板、`assets/logo.svg`、`rules/AGENTS.md`、`skills/lab-ops/` 与基础文档）
 - `lab-ops-v<版本>-skill.zip`：DeepSeek Harness 及通用 Agent Skills 独立技能包（扁平根：`SKILL.md`、`references/`、`scripts/`、`assets/` 与基础文档）
 
 读者假定会跑命令行、能看懂 JSON 配置——这是给同行 PI 用的工具，不是给学生用的界面。学生能不能直接改文件，由 `collaboration.mode` 决定（见下）。
@@ -18,7 +18,7 @@
 .agents/plugins/lab-ops/              # 工作区插件
 ```
 
-插件自带 `plugin.json`、图标 `assets/logo.svg`、插件级守则 `rules/AGENTS.md` 以及内嵌的 `skills/lab-ops/`，可在插件面板一键启停。
+插件自带 `plugin.json`、图标 `assets/logo.svg`、插件级守则 `rules/AGENTS.md`、零依赖本地只读看板（`mcp_config.json` + `mcp/`）以及内嵌的 `skills/lab-ops/`，可在插件面板一键启停，并从右侧边栏（`+`）或左侧导航栏直接打开 **Lab Ops** 看板浏览五套记录（只读，不直接写盘；macOS/Linux 若系统仅有 `python3` 命令，可将 `mcp_config.json` 中的 `"command": "python"` 改为 `"python3"`）。
 
 **单技能模式**：如果只想按单技能使用，把 `skills/lab-ops/`（或解压 `lab-ops-v<版本>-skill.zip`）放到 `~/.gemini/config/skills/lab-ops/` 或工作区 `.agents/skills/lab-ops/`。
 

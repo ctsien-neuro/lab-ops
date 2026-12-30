@@ -4,7 +4,7 @@
 
 **GitHub:** <https://github.com/ctsien-neuro/lab-ops> · **Author:** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, plus a set of read-only validation scripts.
+Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, paired with zero-dependency read-only validation scripts and an offline read-only plugin dashboard.
 
 Built for PIs. Data stays on your own computer — no network, no database, no LLM calls. If something looks wrong, open the file in Notepad and fix it.
 
@@ -44,10 +44,10 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship both minimal-runtime zips — `lab-ops-v1.3-google-plugin.zip` and `lab-ops-v1.3-skill.zip`; `git clone` works too).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship both minimal-runtime zips — `lab-ops-v2.0-google-plugin.zip` and `lab-ops-v2.0-skill.zip`; `git clone` works too).
 
-- **As a plugin (Google Antigravity / Codex)**: put the repository root (or the extracted `lab-ops-v1.3-google-plugin.zip`) into `~/.gemini/config/plugins/lab-ops/` (or `.agents/plugins/lab-ops/` in a workspace), or load it as a local plugin directory in Codex.
-- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v1.3-skill.zip` — or copy `skills/lab-ops/` from this repo — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
+- **As a plugin with offline read-only Dashboard (Google Antigravity / Codex)**: put the repository root (or the extracted `lab-ops-v2.0-google-plugin.zip`) into `~/.gemini/config/plugins/lab-ops/` (or `.agents/plugins/lab-ops/` in a workspace), or load it as a local plugin directory in Codex. In Google Antigravity, open **Lab Ops** from the side pane (`+`) or left sidebar to browse all five record books in a read-only offline view.
+- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v2.0-skill.zip` — or copy `skills/lab-ops/` from this repo — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
 
 Requires Python 3.8+ only; no third-party dependencies. You can also run the scripts without an agent.
 
@@ -65,7 +65,9 @@ Read `QUICKSTART.md` first (one page for PIs; the detailed in-repo docs are curr
 ## Repository layout
 
 ```
-plugin.json                 Google Antigravity plugin manifest
+plugin.json                 plugin manifest
+mcp_config.json             local stdio MCP server entry for the read-only dashboard
+mcp/                        zero-dependency Python MCP server + offline single-file HTML dashboard
 assets/logo.svg             plugin icon
 rules/AGENTS.md             plugin-level guardrails (active when plugin is enabled)
 skills/lab-ops/             single-source standalone Agent Skill:
@@ -75,7 +77,7 @@ skills/lab-ops/             single-source standalone Agent Skill:
   assets/templates/         empty templates, project skeleton, group-protocol template
 QUICKSTART.md               one-page hands-on guide for PIs
 INSTALL.md                  install (plugin & skill) / adopt / upgrade / pre-release checks
-tests/                      smoke.py (47 cases, covers all five modules and dual-target packaging),
+tests/                      smoke.py (51 cases, covers all five modules, MCP dashboard, and dual-target packaging),
                             preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
                             pack_dist.py (minimal allowlist packager for skill & Google plugin)
 docs/showcase/              Codex desktop-style demo screens (fictional data) — zh/ and en/

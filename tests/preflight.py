@@ -98,11 +98,14 @@ SHARED_DOCS = [
     "CITATION.cff",
 ]
 
-# Google Antigravity 插件专属元文件
+# Google Antigravity 插件专属元文件与只读离线看板（不进独立 skill-dist 包）
 PLUGIN_META_FILES = [
     "plugin.json",
+    "mcp_config.json",
     "assets/logo.svg",
     "rules/AGENTS.md",
+    "mcp/lab_ops_mcp.py",
+    "mcp/dashboard.html",
 ]
 
 # 最小运行集白名单（Google 插件分发包）
@@ -280,6 +283,37 @@ def _check_plugin_manifest(root: Path, fail) -> None:
         if text.lstrip().startswith("---"):
             fail("rules/AGENTS.md 不应包含 YAML frontmatter（应为纯 Markdown）")
 
+    mcp_cfg_path = root / "mcp_config.json"
+    if mcp_cfg_path.exists():
+        try:
+            mcp_cfg = json.loads(mcp_cfg_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            fail(f"mcp_config.json 解析失败：{exc}")
+            mcp_cfg = None
+        if isinstance(mcp_cfg, dict):
+            servers = mcp_cfg.get("mcpServers")
+            if not isinstance(servers, dict) or not servers:
+                fail("mcp_config.json 缺少有效的 mcpServers 定义")
+            else:
+                for srv_name, srv in servers.items():
+                    if not isinstance(srv, dict):
+                        fail(f"mcp_config.json 的 {srv_name} 定义不是对象")
+                        continue
+                    if "url" in srv or "serverUrl" in srv:
+                        fail(f"mcp_config.json 的 {srv_name} 不允许配置远程联网 URL（必须纯本地运行）")
+                    for arg in srv.get("args") or []:
+                        if isinstance(arg, str) and "${PLUGIN_ROOT}/" in arg:
+                            rel_target = arg.split("${PLUGIN_ROOT}/", 1)[1]
+                            if not (root / rel_target).exists():
+                                fail(f"mcp_config.json 引用了不存在的插件内文件：{rel_target}")
+
+    dash_html = root / "mcp" / "dashboard.html"
+    if dash_html.exists():
+        html_text = dash_html.read_text(encoding="utf-8")
+        ext_urls = re.findall(r"https?://[^\s\"'<>]+", html_text)
+        if ext_urls:
+            fail(f"mcp/dashboard.html 必须 100% 离线自包含，禁止包含外链 URL：{ext_urls[:3]}")
+
 
 def run_preflight(
     root: Path,
@@ -430,7 +464,7 @@ def run_preflight(
 
     # 编码与换行检查
     for path in files:
-        if path.suffix.lower() not in {".md", ".py", ".json", ".txt", ".cff", ".svg"}:
+        if path.suffix.lower() not in {".md", ".py", ".json", ".txt", ".cff", ".svg", ".html"}:
             continue
         raw = path.read_bytes()
         rel = path.relative_to(root).as_posix()
@@ -439,16 +473,18 @@ def run_preflight(
         if b"\r\n" in raw:
             fail(f"含 CRLF 换行：{rel}")
 
-    # 平台耦合与 I/O 编码检查
+    # 平台耦合与 I/O 编码检查（覆盖 skills/lab-ops/scripts 与 mcp/）
     scripts_dir = skill_root / "scripts"
-    if scripts_dir.exists():
-        for path in scripts_dir.glob("*.py"):
-            text = path.read_text(encoding="utf-8")
-            for token in PLATFORM_BANNED:
-                if token in text:
-                    fail(f"{path.name} 含平台耦合代码：{token}")
-            if ".read_text()" in text:
-                fail(f"{path.name} 有未指定编码的 read_text()")
+    py_dirs = [scripts_dir] + ([root / "mcp"] if is_plugin_layout else [])
+    for py_dir in py_dirs:
+        if py_dir.exists():
+            for path in py_dir.glob("*.py"):
+                text = path.read_text(encoding="utf-8")
+                for token in PLATFORM_BANNED:
+                    if token in text:
+                        fail(f"{path.name} 含平台耦合代码：{token}")
+                if ".read_text()" in text:
+                    fail(f"{path.name} 有未指定编码的 read_text()")
 
     # 版本与 README 一致性检查
     changelog = root / "CHANGELOG.md"

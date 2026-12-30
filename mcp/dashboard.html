@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Ops Dashboard</title>
+<style>
+  :root {
+    --bg-primary: var(--color-background-primary, #ffffff);
+    --bg-secondary: var(--color-background-secondary, #f8fafc);
+    --bg-tertiary: var(--color-background-tertiary, #f1f5f9);
+    --text-primary: var(--color-text-primary, #0f172a);
+    --text-secondary: var(--color-text-secondary, #475569);
+    --text-tertiary: var(--color-text-tertiary, #64748b);
+    --border-primary: var(--color-border-primary, #e2e8f0);
+    --accent: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.10);
+    --danger: var(--color-text-danger, #dc2626);
+    --danger-bg: var(--color-background-danger, rgba(220, 38, 38, 0.10));
+    --warn: var(--color-text-warning, #d97706);
+    --warn-bg: var(--color-background-warning, rgba(217, 119, 6, 0.12));
+    --ok: var(--color-text-success, #16a34a);
+    --ok-bg: var(--color-background-success, rgba(22, 163, 74, 0.12));
+    --info: var(--color-text-info, #0284c7);
+    --info-bg: var(--color-background-info, rgba(2, 132, 199, 0.12));
+    --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    --radius: 10px;
+  }
+  [data-theme="dark"] {
+    --bg-primary: var(--color-background-primary, #0f172a);
+    --bg-secondary: var(--color-background-secondary, #1e293b);
+    --bg-tertiary: var(--color-background-tertiary, #273549);
+    --text-primary: var(--color-text-primary, #f1f5f9);
+    --text-secondary: var(--color-text-secondary, #cbd5e1);
+    --text-tertiary: var(--color-text-tertiary, #94a3b8);
+    --border-primary: var(--color-border-primary, #334155);
+    --accent: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.16);
+    --danger: var(--color-text-danger, #f87171);
+    --danger-bg: var(--color-background-danger, rgba(248, 113, 113, 0.16));
+    --warn: var(--color-text-warning, #fbbf24);
+    --warn-bg: var(--color-background-warning, rgba(251, 191, 36, 0.16));
+    --ok: var(--color-text-success, #4ade80);
+    --ok-bg: var(--color-background-success, rgba(74, 222, 128, 0.16));
+    --info: var(--color-text-info, #38bdf8);
+    --info-bg: var(--color-background-info, rgba(56, 189, 248, 0.16));
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 14px 16px 24px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-primary);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .logo-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #1e3a5f, #0f233d);
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(96, 165, 250, 0.4);
+  }
+  .title-wrap { min-width: 0; }
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .title { font-size: 15px; font-weight: 700; margin: 0; }
+  .subtitle {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 520px;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge-neutral { background: var(--bg-tertiary); color: var(--text-secondary); }
+  .badge-ok { background: var(--ok-bg); color: var(--ok); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); }
+  .badge-info { background: var(--info-bg); color: var(--info); }
+
+  button, input, select {
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .btn {
+    border: 1px solid var(--border-primary);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover { background: var(--bg-tertiary); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .btn-primary:hover { opacity: 0.92; background: var(--accent); }
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--accent);
+    padding: 3px 7px;
+  }
+  .btn-ghost:hover { background: var(--accent-soft); }
+  .input {
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    padding: 5px 9px;
+    border-radius: 7px;
+    outline: none;
+  }
+  .input:focus { border-color: var(--accent); }
+
+  .config-drawer {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    display: none;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .config-drawer.open { display: flex; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-top: 12px;
+    border-bottom: 1px solid var(--border-primary);
+    overflow-x: auto;
+    padding-bottom: 1px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 8px 12px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12.5px;
+    border-bottom: 2px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--text-primary); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-count {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+  }
+  .tab.active .tab-count {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .kpi {
+    padding: 12px;
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    cursor: pointer;
+    transition: border-color 0.12s;
+  }
+  .kpi:hover { border-color: var(--accent); }
+  .kpi-label { font-size: 11.5px; color: var(--text-tertiary); font-weight: 600; }
+  .kpi-val { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-secondary); }
+
+  .section { margin-top: 16px; }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .section-title { font-size: 13.5px; font-weight: 700; margin: 0; }
+  .filter-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 12px 0 10px;
+  }
+
+  .card {
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    margin-bottom: 8px;
+  }
+  .problem-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    border-left: 3px solid var(--danger);
+    margin-bottom: 7px;
+  }
+  .problem-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-primary);
+    border-radius: var(--radius);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-primary);
+    vertical-align: top;
+  }
+  th {
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg-secondary); }
+
+  .empty {
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--text-tertiary);
+    background: var(--bg-secondary);
+    border: 1px dashed var(--border-primary);
+    border-radius: var(--radius);
+  }
+  .toast {
+    position: fixed;
+    bottom: 14px;
+    right: 16px;
+    background: var(--text-primary);
+    color: var(--bg-primary);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 0.94; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    background: var(--bg-tertiary);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="empty">正在连接 Lab Ops 只读看板…</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const PROTOCOL_VERSION = "2026-01-26";
+  let nextRpcId = 1;
+  const pending = new Map();
+
+  let hostCapabilities = {};
+  let hostContext = {};
+  let snapshot = null;
+  let activeTab = "overview";
+  let drawerOpen = false;
+  let currentConfigPath = "";
+  let currentAsOf = "";
+  let gotInitialData = false;
+
+  // Per-tab filter states
+  const filters = {
+    peopleSearch: "",
+    peopleRole: "all",
+    projectSearch: "",
+    projectStatus: "all",
+    ideaSearch: "",
+    ideaFilter: "all",
+    equipSearch: "",
+    equipFilter: "all",
+    protoSearch: ""
+  };
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function applyTheme(ctx) {
+    if (!ctx) return;
+    if (ctx.theme === "dark" || ctx.theme === "light") {
+      document.documentElement.setAttribute("data-theme", ctx.theme);
+    }
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars && typeof vars === "object") {
+      for (const [k, v] of Object.entries(vars)) {
+        if (typeof k === "string" && k.startsWith("--") && typeof v === "string") {
+          document.documentElement.style.setProperty(k, v);
+        }
+      }
+    }
+  }
+
+  function post(msg) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(msg, "*");
+    }
+  }
+
+  function rpcRequest(method, params) {
+    return new Promise((resolve, reject) => {
+      const id = nextRpcId++;
+      pending.set(id, { resolve, reject });
+      post({ jsonrpc: "2.0", id, method, params: params || {} });
+      setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          reject(new Error("RPC timeout: " + method));
+        }
+      }, 15000);
+    });
+  }
+
+  function rpcNotify(method, params) {
+    post({ jsonrpc: "2.0", method, params: params || {} });
+  }
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // Host interaction helpers (strictly read-only: only send prompt / attach context / open file view)
+  async function sendPromptToChat(text, label) {
+    if (hostCapabilities && hostCapabilities.message) {
+      try {
+        await rpcRequest("ui/message", {
+          role: "user",
+          content: [{ type: "text", text }]
+        });
+        showToast("已发送到对话区");
+        return;
+      } catch (_e) {}
+    }
+    if (hostCapabilities && hostCapabilities.updateModelContext) {
+      try {
+        await rpcRequest("ui/update-model-context", {
+          content: [{
+            type: "text",
+            text,
+            _meta: { "com.google.antigravity/ui": { label: label || "Lab Ops 待办" } }
+          }]
+        });
+        showToast("已附加到下一条对话上下文");
+        return;
+      } catch (_e) {}
+    }
+    copyText(text);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast("已复制指令，可粘贴到对话区执行"),
+        () => fallbackCopy(text)
+      );
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); showToast("已复制指令"); } catch (_e) {}
+    document.body.removeChild(ta);
+  }
+
+  async function openSourceFile(uri) {
+    if (!uri) return;
+    try {
+      const res = await rpcRequest("com.google.antigravity/toggle-aux-pane", {
+        tabType: "fileView",
+        uri
+      });
+      if (res && res.isError) {
+        copyText(uri);
+      }
+    } catch (_e) {
+      copyText(uri);
+    }
+  }
+
+  async function refreshSnapshot(customConfig, customAsOf) {
+    if (customConfig !== undefined) currentConfigPath = customConfig;
+    if (customAsOf !== undefined) currentAsOf = customAsOf;
+    try {
+      const args = { tab: activeTab };
+      if (currentConfigPath.trim()) args.config_path = currentConfigPath.trim();
+      if (currentAsOf.trim()) args.as_of = currentAsOf.trim();
+      const res = await rpcRequest("tools/call", {
+        name: "refresh_dashboard",
+        arguments: args
+      });
+      if (res && res.structuredContent) {
+        gotInitialData = true;
+        snapshot = res.structuredContent;
+        render();
+        showToast("已从本地 Markdown 重新读取");
+      }
+    } catch (_e) {
+      showToast("刷新失败：当前宿主未开放 serverTools");
+    }
+  }
+
+  function handleToolResult(result) {
+    if (!result) return;
+    const sc = result.structuredContent;
+    if (sc && typeof sc === "object") {
+      gotInitialData = true;
+      snapshot = sc;
+      if (sc.initial_tab) activeTab = sc.initial_tab;
+      if (sc.meta && sc.meta.as_of && !currentAsOf) currentAsOf = sc.meta.as_of;
+      render();
+    }
+  }
+
+  // Register postMessage listener BEFORE ui/initialize
+  window.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || data.jsonrpc !== "2.0") return;
+
+    // Response to our request
+    if (data.id !== undefined && !data.method) {
+      const entry = pending.get(data.id);
+      if (entry) {
+        pending.delete(data.id);
+        if (data.error) entry.reject(data.error);
+        else entry.resolve(data.result);
+      }
+      return;
+    }
+
+    // Incoming request from host (e.g. ping, resource-teardown)
+    if (data.method) {
+      if (data.method === "ping" || data.method === "ui/resource-teardown") {
+        if (data.id !== undefined) {
+          post({ jsonrpc: "2.0", id: data.id, result: {} });
+        }
+        return;
+      }
+      if (data.method === "ui/notifications/tool-result") {
+        handleToolResult(data.params);
+        return;
+      }
+      if (data.method === "ui/notifications/tool-input") {
+        const args = (data.params && data.params.arguments) || {};
+        if (args.tab) activeTab = args.tab;
+        if (args.config_path) currentConfigPath = args.config_path;
+        if (args.as_of) currentAsOf = args.as_of;
+        return;
+      }
+      if (data.method === "ui/notifications/host-context-changed") {
+        hostContext = Object.assign({}, hostContext, data.params || {});
+        applyTheme(hostContext);
+        return;
+      }
+    }
+  });
+
+  // Rendering
+  const MODULE_LABELS = {
+    people: "人 · 成员",
+    projects: "事 · 课题",
+    ideas: "思 · 灵感",
+    equipment: "器 · 设备",
+    protocols: "规 · 标准",
+    structure: "结构"
+  };
+
+  function actionButtonsHtml(promptText, label) {
+    const encPrompt = encodeURIComponent(promptText);
+    const encLabel = encodeURIComponent(label || "Lab Ops");
+    const canSend = Boolean(hostCapabilities && (hostCapabilities.message || hostCapabilities.updateModelContext));
+    const primaryLabel = (hostCapabilities && hostCapabilities.message) ? "发回对话处理" : "附加到对话";
+    let html = "";
+    if (canSend) {
+      html += `<button class="btn btn-primary" data-action="prompt" data-prompt="${encPrompt}" data-label="${encLabel}">${primaryLabel}</button>`;
+    }
+    html += `<button class="btn" data-action="copy" data-prompt="${encPrompt}">复制指令</button>`;
+    return html;
+  }
+
+  function renderUnconfigured() {
+    const root = document.getElementById("app");
+    const initPrompt = "请帮我使用 lab-ops 初始化一个新的实验室记录目录（先询问我希望放在哪个路径及协作模式）。";
+    root.innerHTML = `
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo-dot">LO</div>
+          <div class="title-wrap">
+            <div class="title-row">
+              <h1 class="title">Lab Ops 实验室看板</h1>
+              <span class="badge badge-neutral">只读投影 · 零联网</span>
+            </div>
+            <div class="subtitle">人 · 事 · 思 · 器 · 规 五套纯 Markdown 记录</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <div class="section-title" style="margin-bottom:6px;">当前目录未定位到 lab.config.json</div>
+        <div style="color:var(--text-secondary);margin-bottom:10px;">
+          查找顺序：<code>${esc(snapshot.search_order || "--config → $LAB_CONFIG → 向上查找")}</code>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+          <input id="cfg-input" class="input" style="min-width:260px;flex:1;" placeholder="输入已有实验室根目录或 lab.config.json（如 D:\\lab 或 /path/to/lab）" value="${esc(currentConfigPath)}">
+          <button class="btn btn-primary" id="btn-load-cfg">读取实验室目录</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          ${actionButtonsHtml(initPrompt, "初始化实验室")}
+        </div>
+      </div>
+    `;
+    bindCommonEvents();
+  }
+
+  function renderOverview() {
+    const c = snapshot.counts;
+    const problems = snapshot.problems || [];
+    const tips = snapshot.tips || [];
+
+    const kpis = [
+      { tab: "people", label: "人 · 成员名单", val: `${c.students}`, sub: `已毕业 ${c.alumni} 人` },
+      { tab: "projects", label: "事 · 在研课题", val: `${c.projects}`, sub: `已结题 ${c.projects_closed} 个` },
+      { tab: "ideas", label: "思 · 灵感收件箱", val: `${c.ideas_pending}`, sub: `待判 / 共 ${c.ideas_total} 条（超期 ${c.ideas_stale}）` },
+      { tab: "equipment", label: "器 · 仪器台账", val: `${c.equipment_total}`, sub: `到期 ${c.equipment_due} · 维修 ${c.equipment_repair}` },
+      { tab: "protocols", label: "规 · 组内标准", val: `${c.protocols}`, sub: "现行版 Protocol" }
+    ];
+
+    let probHtml = "";
+    if (problems.length === 0) {
+      probHtml = `<div class="card" style="border-left:3px solid var(--ok);">
+        <span class="badge badge-ok">全部自洽</span>
+        <span style="margin-left:8px;">人 · 事 · 思 · 器 · 规 五套记录没有发现阻塞问题。</span>
+      </div>`;
+    } else {
+      probHtml = problems.map((p) => `
+        <div class="problem-item">
+          <div>
+            <span class="badge badge-danger">${esc(MODULE_LABELS[p.module] || p.module)}</span>
+            <span style="margin-left:6px;">${esc(p.text)}</span>
+          </div>
+          <div class="problem-actions">
+            ${actionButtonsHtml(p.prompt, MODULE_LABELS[p.module] || "体检待办")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    let tipsHtml = "";
+    if (tips.length > 0) {
+      tipsHtml = `
+        <div class="section">
+          <div class="section-head"><h2 class="section-title">仅供参考（不影响退出码 · ${tips.length} 项）</h2></div>
+          <div class="card">
+            ${tips.map((t) => `<div style="padding:3px 0;color:var(--text-secondary);">• ${esc(t)}</div>`).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="kpi-grid">
+        ${kpis.map((k) => `
+          <div class="kpi" data-goto-tab="${k.tab}">
+            <div class="kpi-label">${esc(k.label)}</div>
+            <div class="kpi-val">${esc(k.val)}</div>
+            <div class="kpi-sub">${esc(k.sub)}</div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="section">
+        <div class="section-head">
+          <h2 class="section-title">体检待处理项（${problems.length}）</h2>
+          <span style="font-size:11.5px;color:var(--text-tertiary);">点击操作仅回填指令到对话，经 lab_guard 与您确认后才落盘</span>
+        </div>
+        ${probHtml}
+      </div>
+      ${tipsHtml}
+    `;
+  }
+
+  function renderPeople() {
+    const p = snapshot.people;
+    const files = snapshot.meta.files || {};
+    const roles = Array.from(new Set(p.current.map((r) => r.role)));
+    const q = filters.peopleSearch.trim().toLowerCase();
+
+    const rows = p.current.filter((r) => {
+      if (filters.peopleRole !== "all" && r.role !== filters.peopleRole) return false;
+      if (!q) return true;
+      return `${r.name} ${r.abbr} ${r.role} ${r.computed_grade}`.toLowerCase().includes(q);
+    });
+
+    const gradeBar = Object.entries(p.grade_counts || {})
+      .map(([g, n]) => `<span class="badge badge-neutral">${esc(g)} ${n}</span>`)
+      .join(" ");
+
+    const collisions = Object.entries(p.collisions || {});
+    const collisionBanner = collisions.length
+      ? `<div class="card" style="border-left:3px solid var(--warn);margin-top:10px;">
+           <span class="badge badge-warn">姓氏撞名提醒</span>
+           <span style="margin-left:6px;color:var(--text-secondary);">指代时需确认对象：${collisions.map(([k, v]) => `${esc(k)}（${esc(v.join("、"))}）`).join("；")}</span>
+         </div>`
+      : "";
+
+    const badgeFor = (r) => {
+      if (r.badge === "overdue") return `<span class="badge badge-danger">已超毕业期</span>`;
+      if (r.badge === "mismatch") return `<span class="badge badge-warn">表内年级待同步</span>`;
+      if (r.badge === "due_soon") return `<span class="badge badge-info">6 个月内毕业</span>`;
+      return `<span class="badge badge-ok">正常</span>`;
+    };
+
+    return `
+      ${collisionBanner}
+      <div class="filter-bar">
+        <input class="input" data-filter="peopleSearch" placeholder="搜索姓名 / 缩写 / 年级…" value="${esc(filters.peopleSearch)}">
+        <select class="input" data-filter="peopleRole">
+          <option value="all">全部身份</option>
+          ${roles.map((r) => `<option value="${esc(r)}" ${filters.peopleRole === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
+        </select>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">${gradeBar}</div>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          ${files.team ? `<button class="btn" data-open-uri="${esc(files.team)}">打开 TEAM.md</button>` : ""}
+          ${files.alumni ? `<button class="btn" data-open-uri="${esc(files.alumni)}">打开 ALUMNI.md</button>` : ""}
+        </div>
+      </div>
+
+      <div class="section-head"><h2 class="section-title">在校成员（${rows.length} / ${p.current.length}）</h2></div>
+      ${rows.length === 0 ? `<div class="empty">没有匹配的在校成员</div>` : `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>姓名</th><th>身份</th><th>缩写</th><th>入学</th><th>表内年级</th><th>重算年级</th><th>预计毕业</th><th>状态</th><th>只读操作</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => {
+                const gradText = r.custom_years ? `${r.expected_grad}（${r.years}年）` : r.expected_grad;
+                const prompt = r.badge === "overdue" || r.badge === "due_soon"
+                  ? `请按 lab-ops 毕业转档规则核对「${r.name}」（预计毕业 ${r.expected_grad}）：先向我确认是否已毕业及毕业去向，确认后再从 TEAM.md 转档至 ALUMNI.md。`
+                  : `请帮我查看「${r.name}」目前负责的在研课题与最新进展。`;
+                return `<tr>
+                  <td><strong>${esc(r.name)}</strong></td>
+                  <td>${esc(r.role)}</td>
+                  <td><code>${esc(r.abbr || "—")}</code></td>
+                  <td>${esc(r.enroll)}</td>
+                  <td>${esc(r.stored_grade)}</td>
+                  <td><strong>${esc(r.computed_grade)}</strong></td>
+                  <td>${esc(gradText)}</td>
+                  <td>${badgeFor(r)}</td>
+                  <td>${actionButtonsHtml(prompt, r.name)}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `}
+
+      <div class="section">
+        <div class="section-head"><h2 class="section-title">毕业生名录（${p.alumni.length}）</h2></div>
+        ${p.alumni.length === 0 ? `<div class="empty">暂无毕业生记录</div>` : `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>姓名</th><th>身份</th><th>毕业年月</th><th>毕业去向</th><th>课题 / 论文</th></tr></thead>
+              <tbody>
+                ${p.alumni.map((a) => `<tr>
+                  <td><strong>${esc(a.name)}</strong></td>
+                  <td>${esc(a.role)}</td>
+                  <td>${esc(a.grad)}</td>
+                  <td>${a.pending_dest ? `<span class="badge badge-warn">待补</span>` : esc(a.destination)}</td>
+                  <td>${esc(a.project)}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function renderProjects() {
+    const prj = snapshot.projects;
+    const files = snapshot.meta.files || {};
+    const statuses = Array.from(new Set(prj.active.map((r) => r.status)));
+    const q = filters.projectSearch.trim().toLowerCase();
+
+    const rows = prj.active.filter((r) => {
+      if (filters.projectStatus !== "all" && r.status !== filters.projectStatus) return false;
+      if (!q) return true;
+      return `${r.owner} ${r.name} ${r.summary} ${r.status}`.toLowerCase().includes(q);
+    });
+
+    return `
+      <div class="filter-bar">
+        <input class="input" data-filter="projectSearch" placeholder="搜索负责人 / 课题名 / 摘要…" value="${esc(filters.projectSearch)}">
+        <select class="input" data-filter="projectStatus">
+          <option value="all">全部状态</option>
+          ${statuses.map((s) => `<option value="${esc(s)}" ${filters.projectStatus === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
+        </select>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          ${files.projects_index ? `<button class="btn" data-open-uri="${esc(files.projects_index)}">打开 INDEX.md</button>` : ""}
+        </div>
+      </div>
+
+      <div class="section-head"><h2 class="section-title">在研课题（${rows.length} / ${prj.active.length}）</h2></div>
+      ${rows.length === 0 ? `<div class="empty">没有匹配的在研课题</div>` : `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>负责人</th><th>课题名</th><th>状态</th><th>一句话摘要</th><th>最后更新</th><th>健康度</th><th>操作</th></tr></thead>
+            <tbody>
+              ${rows.map((r) => {
+                let health = `<span class="badge badge-ok">正常</span>`;
+                if (!r.dir_exists) health = `<span class="badge badge-danger">缺目录</span>`;
+                else if (!r.archive_exists) health = `<span class="badge badge-danger">缺 01-档案.md</span>`;
+                else if (r.stale) health = `<span class="badge badge-warn">${r.age_days} 天未更</span>`;
+                const prompt = `请读取课题「${r.name}」（目录 ${r.dir}）的 01-档案.md，汇报当前关键结果、卡点与下一步计划。`;
+                return `<tr>
+                  <td>${esc(r.owner)}</td>
+                  <td><strong>${esc(r.name)}</strong><div style="font-size:11px;color:var(--text-tertiary);"><code>${esc(r.dir)}</code></div></td>
+                  <td><span class="badge badge-info">${esc(r.status)}</span></td>
+                  <td>${esc(r.summary)}</td>
+                  <td>${esc(r.updated)}</td>
+                  <td>${health}</td>
+                  <td>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                      ${r.file_uri ? `<button class="btn" data-open-uri="${esc(r.file_uri)}">打开档案</button>` : ""}
+                      ${actionButtonsHtml(prompt, r.name)}
+                    </div>
+                  </td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `}
+
+      <div class="section">
+        <div class="section-head"><h2 class="section-title">已结题归档（${prj.closed.length}）</h2></div>
+        ${prj.closed.length === 0 ? `<div class="empty">暂无已结题课题</div>` : `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>负责人</th><th>课题名</th><th>结题时间</th><th>产出</th><th>归档目录</th></tr></thead>
+              <tbody>
+                ${prj.closed.map((c) => `<tr>
+                  <td>${esc(c.owner)}</td>
+                  <td><strong>${esc(c.name)}</strong></td>
+                  <td>${esc(c.closed_date)}</td>
+                  <td>${esc(c.output)}</td>
+                  <td><code>${esc(c.dir)}</code></td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  function renderIdeas() {
+    const ideas = snapshot.ideas;
+    const files = snapshot.meta.files || {};
+    const q = filters.ideaSearch.trim().toLowerCase();
+
+    const rows = ideas.rows.filter((r) => {
+      if (filters.ideaFilter === "stale" && !r.stale) return false;
+      if (filters.ideaFilter === "pending" && r.status !== "待判") return false;
+      if (!q) return true;
+      return `${r.author} ${r.idea} ${r.source} ${r.status}`.toLowerCase().includes(q);
+    });
+
+    return `
+      <div class="filter-bar">
+        <input class="input" data-filter="ideaSearch" placeholder="搜索想法 / 提出人 / 来源…" value="${esc(filters.ideaSearch)}">
+        <select class="input" data-filter="ideaFilter">
+          <option value="all" ${filters.ideaFilter === "all" ? "selected" : ""}>全部灵感（${ideas.rows.length}）</option>
+          <option value="pending" ${filters.ideaFilter === "pending" ? "selected" : ""}>仅待判（${ideas.summary.pending}）</option>
+          <option value="stale" ${filters.ideaFilter === "stale" ? "selected" : ""}>待判超 90 天（${ideas.summary.stale}）</option>
+        </select>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          ${files.ideas ? `<button class="btn" data-open-uri="${esc(files.ideas)}">打开 IDEAS.md</button>` : ""}
+        </div>
+      </div>
+
+      ${rows.length === 0 ? `<div class="empty">没有匹配的灵感记录</div>` : `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日期</th><th>提出人</th><th>想法</th><th>触发来源</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              ${rows.map((r) => {
+                const stBadge = r.stale
+                  ? `<span class="badge badge-warn">${esc(r.status)} · ${r.age_days}天</span>`
+                  : `<span class="badge badge-neutral">${esc(r.status)}</span>`;
+                const prompt = `请按 lab-ops 课题升格四条件（一句话问题、可证伪假设、证据或空白、PI 同意）帮我评估这条灵感是否具备立项条件：「${r.idea}」`;
+                return `<tr>
+                  <td>${esc(r.date)}</td>
+                  <td>${esc(r.author)}</td>
+                  <td>${esc(r.idea)}</td>
+                  <td>${esc(r.source)}</td>
+                  <td>${stBadge}</td>
+                  <td>${actionButtonsHtml(prompt, "评估灵感")}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `}
+    `;
+  }
+
+  function renderEquipment() {
+    const eq = snapshot.equipment;
+    const files = snapshot.meta.files || {};
+    const q = filters.equipSearch.trim().toLowerCase();
+
+    const rows = eq.rows.filter((r) => {
+      if (filters.equipFilter === "due" && !r.has_due) return false;
+      if (filters.equipFilter === "repair" && !r.in_repair) return false;
+      if (!q) return true;
+      return `${r.id} ${r.name} ${r.category} ${r.model} ${r.location} ${r.owner}`.toLowerCase().includes(q);
+    });
+
+    return `
+      <div class="filter-bar">
+        <input class="input" data-filter="equipSearch" placeholder="搜索编号 / 设备名称 / 位置 / 负责人…" value="${esc(filters.equipSearch)}">
+        <select class="input" data-filter="equipFilter">
+          <option value="all" ${filters.equipFilter === "all" ? "selected" : ""}>全部设备（${eq.rows.length}）</option>
+          <option value="due" ${filters.equipFilter === "due" ? "selected" : ""}>定期动作到期（${eq.summary.due}）</option>
+          <option value="repair" ${filters.equipFilter === "repair" ? "selected" : ""}>维修中（${eq.summary.in_repair.length}）</option>
+        </select>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          ${files.equipment ? `<button class="btn" data-open-uri="${esc(files.equipment)}">打开 EQUIPMENT.md</button>` : ""}
+        </div>
+      </div>
+
+      ${rows.length === 0 ? `<div class="empty">没有匹配的设备记录</div>` : `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>编号</th><th>名称 / 型号</th><th>类别</th><th>位置 · 负责人</th><th>状态</th><th>下次定期动作</th><th>操作</th></tr></thead>
+            <tbody>
+              ${rows.map((r) => {
+                const stClass = r.in_repair ? "badge-warn" : (r.retired ? "badge-neutral" : "badge-ok");
+                const actions = (r.next_actions || []).length === 0
+                  ? `<span style="color:var(--text-tertiary);">—</span>`
+                  : r.next_actions.map((a) =>
+                      `<span class="badge ${a.due ? "badge-danger" : "badge-neutral"}" style="margin-right:4px;">${esc(a.column)}: ${esc(a.value)}</span>`
+                    ).join("");
+                const prompt = r.has_due
+                  ? `设备「${r.name}」（${r.id}）有到期的定期动作，请按 lab-ops 规则向我确认是否已完成并准备更新日期与变更记录。`
+                  : `请按 lab-ops 查看设备「${r.name}」（${r.id}）的台账信息与建议维护周期。`;
+                return `<tr>
+                  <td><code>${esc(r.id)}</code></td>
+                  <td><strong>${esc(r.name)}</strong><div style="font-size:11px;color:var(--text-tertiary);">${esc(r.model)}</div></td>
+                  <td>${esc(r.category)}</td>
+                  <td>${esc(r.location)} · ${esc(r.owner)}</td>
+                  <td><span class="badge ${stClass}">${esc(r.status)}</span></td>
+                  <td>${actions}</td>
+                  <td>${actionButtonsHtml(prompt, r.name)}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `}
+    `;
+  }
+
+  function renderProtocols() {
+    const proto = snapshot.protocols;
+    const q = filters.protoSearch.trim().toLowerCase();
+    const rows = (proto.rows || []).filter((r) => {
+      if (!q) return true;
+      return `${r.title} ${r.path} ${r.scope} ${r.one_line} ${r.version}`.toLowerCase().includes(q);
+    });
+
+    const newPrompt = "我们接下来讨论一项组内通用实验或写作规范；讨论定稿后请按 lab-ops 组内标准 Protocol 固定模板成文并归档。";
+
+    return `
+      <div class="filter-bar">
+        <input class="input" data-filter="protoSearch" placeholder="搜索组内标准标题 / 适用范围 / 一句话标准…" value="${esc(filters.protoSearch)}" style="min-width:240px;">
+        <span style="font-size:11.5px;color:var(--text-tertiary);">目录：<code>${esc(proto.dir)}</code></span>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+          ${actionButtonsHtml(newPrompt, "新建组内标准")}
+        </div>
+      </div>
+
+      ${rows.length === 0 ? `<div class="empty">当前没有现行组内标准 Protocol（在对话中说「把刚才讨论写成 protocol 并归档」即可按固定模板创建）</div>` : `
+        ${rows.map((r) => {
+          const hasErr = r.errors && r.errors.length > 0;
+          const hasWarn = r.warnings && r.warnings.length > 0;
+          const checkBadge = hasErr
+            ? `<span class="badge badge-danger">${r.errors.length} 个错误</span>`
+            : (hasWarn ? `<span class="badge badge-warn">OK · ${r.warnings.length} 项提示</span>` : `<span class="badge badge-ok">OK</span>`);
+          const revPrompt = `请按 lab-ops 组内标准改版规则（先跑 lab_guard 与 lab_protocol.py revise 归档旧版，再修改正文并跑 check）帮我修订「${r.title}」（${r.path}），先问我本次要改什么与原因。`;
+          return `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong style="font-size:13.5px;">${esc(r.title)}</strong>
+                    <span class="badge badge-info">${esc(r.version)}</span>
+                    <span class="badge badge-neutral">${esc(r.date)}</span>
+                    ${checkBadge}
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;"><code>${esc(r.path)}</code> · 适用范围：${esc(r.scope)}</div>
+                  <div style="margin-top:6px;"><strong>一句话标准：</strong>${esc(r.one_line)}</div>
+                  ${hasErr ? `<div style="margin-top:6px;color:var(--danger);font-size:12px;">错误：${esc(r.errors.join("；"))}</div>` : ""}
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${r.file_uri ? `<button class="btn" data-open-uri="${esc(r.file_uri)}">打开 Protocol</button>` : ""}
+                  ${actionButtonsHtml(revPrompt, r.title)}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      `}
+    `;
+  }
+
+  function render() {
+    const root = document.getElementById("app");
+    if (!snapshot) {
+      root.innerHTML = `<div class="empty">正在读取本地实验室记录…</div>`;
+      return;
+    }
+    if (!snapshot.configured) {
+      renderUnconfigured();
+      return;
+    }
+
+    const meta = snapshot.meta;
+    const c = snapshot.counts;
+    const tabDefs = [
+      { id: "overview", label: "体检总览", count: c.problems > 0 ? `${c.problems} 待办` : "OK" },
+      { id: "people", label: "人 · 成员", count: c.students },
+      { id: "projects", label: "事 · 课题", count: c.projects },
+      { id: "ideas", label: "思 · 灵感", count: c.ideas_pending },
+      { id: "equipment", label: "器 · 设备", count: c.equipment_total },
+      { id: "protocols", label: "规 · 组内标准", count: c.protocols }
+    ];
+
+    let bodyHtml = "";
+    if (activeTab === "people") bodyHtml = renderPeople();
+    else if (activeTab === "projects") bodyHtml = renderProjects();
+    else if (activeTab === "ideas") bodyHtml = renderIdeas();
+    else if (activeTab === "equipment") bodyHtml = renderEquipment();
+    else if (activeTab === "protocols") bodyHtml = renderProtocols();
+    else bodyHtml = renderOverview();
+
+    root.innerHTML = `
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo-dot">LO</div>
+          <div class="title-wrap">
+            <div class="title-row">
+              <h1 class="title">Lab Ops 实验室看板</h1>
+              <span class="badge ${c.problems > 0 ? "badge-danger" : "badge-ok"}">${c.problems > 0 ? `${c.problems} 项待处理` : "五套自洽"}</span>
+              <span class="badge badge-neutral">协作: ${esc(meta.collaboration_mode)}</span>
+              <span class="badge badge-neutral">只读 · 本地 Markdown</span>
+            </div>
+            <div class="subtitle" title="${esc(meta.root)}">根目录：${esc(meta.root)} · 口径 ${esc(meta.as_of)}（学年 ${esc(meta.school_year)}）</div>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="btn-toggle-drawer">切换目录 / 口径</button>
+          <button class="btn btn-primary" id="btn-refresh">刷新</button>
+        </div>
+      </div>
+
+      <div class="config-drawer ${drawerOpen ? "open" : ""}" id="config-drawer">
+        <input id="cfg-input" class="input" style="min-width:220px;flex:1;" placeholder="切换实验室目录或 lab.config.json（留空按默认查找）" value="${esc(currentConfigPath)}">
+        <input id="asof-input" class="input" style="width:125px;" placeholder="口径 YYYY-MM" value="${esc(currentAsOf)}">
+        <button class="btn btn-primary" id="btn-apply-cfg">应用并重算</button>
+      </div>
+
+      <div class="tabs">
+        ${tabDefs.map((t) => `
+          <button class="tab ${activeTab === t.id ? "active" : ""}" data-tab="${t.id}">
+            ${esc(t.label)}
+            <span class="tab-count">${esc(t.count)}</span>
+          </button>
+        `).join("")}
+      </div>
+
+      <div id="tab-panel">${bodyHtml}</div>
+    `;
+
+    bindCommonEvents();
+  }
+
+  function bindCommonEvents() {
+    const root = document.getElementById("app");
+    root.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-tab");
+        render();
+      });
+    });
+    root.querySelectorAll("[data-goto-tab]").forEach((card) => {
+      card.addEventListener("click", () => {
+        activeTab = card.getAttribute("data-goto-tab");
+        render();
+      });
+    });
+    root.querySelectorAll("[data-action='prompt']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const text = decodeURIComponent(btn.getAttribute("data-prompt") || "");
+        const label = decodeURIComponent(btn.getAttribute("data-label") || "Lab Ops");
+        sendPromptToChat(text, label);
+      });
+    });
+    root.querySelectorAll("[data-action='copy']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const text = decodeURIComponent(btn.getAttribute("data-prompt") || "");
+        copyText(text);
+      });
+    });
+    root.querySelectorAll("[data-open-uri]").forEach((btn) => {
+      btn.addEventListener("click", () => openSourceFile(btn.getAttribute("data-open-uri")));
+    });
+    root.querySelectorAll("[data-filter]").forEach((el) => {
+      const key = el.getAttribute("data-filter");
+      const evt = el.tagName === "SELECT" ? "change" : "input";
+      el.addEventListener(evt, () => {
+        const pos = el.selectionStart;
+        filters[key] = el.value;
+        render();
+        const next = document.querySelector(`[data-filter="${key}"]`);
+        if (next && evt === "input") {
+          next.focus();
+          try { next.setSelectionRange(pos, pos); } catch (_e) {}
+        }
+      });
+    });
+
+    const btnRefresh = document.getElementById("btn-refresh");
+    if (btnRefresh) btnRefresh.addEventListener("click", () => refreshSnapshot());
+
+    const btnDrawer = document.getElementById("btn-toggle-drawer");
+    if (btnDrawer) {
+      btnDrawer.addEventListener("click", () => {
+        drawerOpen = !drawerOpen;
+        render();
+      });
+    }
+
+    const btnApply = document.getElementById("btn-apply-cfg");
+    if (btnApply) {
+      btnApply.addEventListener("click", () => {
+        const cVal = (document.getElementById("cfg-input") || {}).value || "";
+        const aVal = (document.getElementById("asof-input") || {}).value || "";
+        refreshSnapshot(cVal, aVal);
+      });
+    }
+
+    const btnLoadCfg = document.getElementById("btn-load-cfg");
+    if (btnLoadCfg) {
+      btnLoadCfg.addEventListener("click", () => {
+        const cVal = (document.getElementById("cfg-input") || {}).value || "";
+        refreshSnapshot(cVal, "");
+      });
+    }
+  }
+
+  // Auto-resize notification for inline mode
+  if (typeof ResizeObserver !== "undefined") {
+    let lastH = 0;
+    const ro = new ResizeObserver(() => {
+      const h = Math.ceil(document.documentElement.scrollHeight);
+      if (Math.abs(h - lastH) > 4) {
+        lastH = h;
+        rpcNotify("ui/notifications/size-changed", {
+          width: Math.ceil(document.documentElement.clientWidth),
+          height: h
+        });
+      }
+    });
+    ro.observe(document.body);
+  }
+
+  // Boot SEP-1865 handshake
+  async function boot() {
+    try {
+      const initRes = await rpcRequest("ui/initialize", {
+        protocolVersion: PROTOCOL_VERSION,
+        appInfo: { name: "Lab Ops Dashboard", version: "2.0.0" },
+        appCapabilities: {}
+      });
+      if (initRes) {
+        hostCapabilities = initRes.hostCapabilities || {};
+        hostContext = initRes.hostContext || {};
+        applyTheme(hostContext);
+      }
+      rpcNotify("ui/notifications/initialized", {});
+
+      // Fallback fetch if opened without an immediate pushed tool-result
+      setTimeout(() => {
+        if (!gotInitialData && hostCapabilities && hostCapabilities.serverTools) {
+          refreshSnapshot();
+        }
+      }, 650);
+    } catch (_err) {
+      // Standalone browser preview fallback message
+      const root = document.getElementById("app");
+      if (root && !gotInitialData) {
+        root.innerHTML = `<div class="empty">Lab Ops 只读看板（离线 MCP App）：请在支持 MCP Apps 的宿主面板（如 Google Antigravity 侧边栏 / 全页 Lab Ops）中打开。</div>`;
+      }
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

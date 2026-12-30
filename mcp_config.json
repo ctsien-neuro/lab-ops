@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "dashboard": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/mcp/lab_ops_mcp.py"
+      ]
+    }
+  }
+}

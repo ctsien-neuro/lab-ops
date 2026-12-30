@@ -1,11 +1,11 @@
 {
   "name": "lab-ops",
   "displayName": "Lab Ops",
-  "version": "1.3.0",
-  "description": "Plain-Markdown lab record kit for PIs — people, projects, ideas, equipment, and versioned group Protocols — with local read-only validation scripts and zero cloud uploads.",
+  "version": "2.0.0",
+  "description": "Plain-Markdown lab record kit for PIs — people, projects, ideas, equipment, and versioned group Protocols — with an offline read-only five-module dashboard, local validation scripts, and zero cloud uploads.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Run a full lab health check and list anything that needs attention",
+    "Open the Lab Ops dashboard and summarize any items needing attention",
     "Check who is due to graduate this year and verify current student years",
     "Turn our discussion into a versioned group Protocol and file it"
   ],

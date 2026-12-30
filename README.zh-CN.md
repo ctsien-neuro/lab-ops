@@ -4,7 +4,7 @@
 
 **GitHub：** <https://github.com/ctsien-neuro/lab-ops> · **作者：** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-实验室记录骨架：**人 · 事 · 思 · 器 · 规**——人员名单、课题、灵感收件箱、仪器台账、组内标准 Protocol；五套纯 Markdown 记录，配一组只读校验脚本。
+实验室记录骨架：**人 · 事 · 思 · 器 · 规**——人员名单、课题、灵感收件箱、仪器台账、组内标准 Protocol；五套纯 Markdown 记录，配一组零依赖只读校验脚本与离线只读插件看板。
 
 给 PI 用。数据存在你自己的电脑上，不联网，不进数据库；出问题用记事本就能改。
 
@@ -44,10 +44,10 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页同时提供两份最小运行包：`lab-ops-v1.3-google-plugin.zip` 与 `lab-ops-v1.3-skill.zip`；也可以 `git clone`）。
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页同时提供两份最小运行包：`lab-ops-v2.0-google-plugin.zip` 与 `lab-ops-v2.0-skill.zip`；也可以 `git clone`）。
 
-- **作为插件使用（Google Antigravity / Codex）**：直接把本仓库根目录（或解压 `lab-ops-v1.3-google-plugin.zip`）放到 `~/.gemini/config/plugins/lab-ops/`（或工作区 `.agents/plugins/lab-ops/`），或在 Codex 中作为本地插件目录加载。
-- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v1.3-skill.zip`（或复制本仓库里的 `skills/lab-ops/`）到对应平台的技能目录，例如：
+- **作为插件使用（含离线只读看板，Google Antigravity / Codex）**：直接把本仓库根目录（或解压 `lab-ops-v2.0-google-plugin.zip`）放到 `~/.gemini/config/plugins/lab-ops/`（或工作区 `.agents/plugins/lab-ops/`），或在 Codex 中作为本地插件目录加载。在 Google Antigravity 中可从右侧边栏（`+`）或左侧导航栏直接打开 **Lab Ops** 看板一览五套记录。
+- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v2.0-skill.zip`（或复制本仓库里的 `skills/lab-ops/`）到对应平台的技能目录，例如：
   - DeepSeek Harness：`~/.dsh/skills/lab-ops/`
   - Google Antigravity（单技能模式）：`~/.gemini/config/skills/lab-ops/`
   - Codex：`~/.codex/skills/lab-ops/`（或项目内 `.codex/skills/lab-ops/`）
@@ -68,7 +68,9 @@ python skills/lab-ops/scripts/lab_check.py
 ## 目录结构
 
 ```
-plugin.json                 Google Antigravity 插件清单
+plugin.json                 插件清单
+mcp_config.json             本地只读看板的 stdio MCP 配置
+mcp/                        零依赖 Python 只读 MCP Server 与离线单文件 HTML 看板
 assets/logo.svg             插件图标
 rules/AGENTS.md             插件级行为守则（仅启用插件时生效）
 skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill）：
@@ -78,7 +80,7 @@ skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill�
   assets/templates/         空模板、课题目录骨架与组内标准模板
 QUICKSTART.md               人读的：一页上手
 INSTALL.md                  安装（插件与 Skill） / 接管 / 升级 / 分发前检查
-tests/                      smoke.py（47 条，覆盖全部五个模块与双目标白名单打包）、
+tests/                      smoke.py（51 条，覆盖全部五个模块、只读 MCP 看板与双目标白名单打包）、
                             preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
                             pack_dist.py（最小运行集双目标打包）
 docs/showcase/              Codex 桌面 App 风格演示图（虚构数据，分 zh/ 与 en/）
