@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Lab Ops Logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="100%" stop-color="#0F233D"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+  </defs>
+  <!-- 10% safe margin on all sides (26..230) -->
+  <rect x="26" y="26" width="204" height="204" rx="44" fill="url(#bg)" stroke="#60A5FA" stroke-opacity="0.35" stroke-width="4"/>
+  <!-- Lab notebook spine -->
+  <rect x="64" y="62" width="16" height="132" rx="6" fill="#38BDF8"/>
+  <!-- Five record-book lines (People, Projects, Ideas, Equipment, Protocols) -->
+  <rect x="94" y="68" width="90" height="14" rx="7" fill="#F8FAFC"/>
+  <rect x="94" y="96" width="76" height="12" rx="6" fill="#CBD5E1"/>
+  <rect x="94" y="120" width="84" height="12" rx="6" fill="#CBD5E1"/>
+  <rect x="94" y="144" width="60" height="12" rx="6" fill="#94A3B8"/>
+  <rect x="94" y="168" width="46" height="12" rx="6" fill="#94A3B8"/>
+  <!-- Verification checkmark badge -->
+  <circle cx="182" cy="176" r="32" fill="url(#accent)" stroke="#0F233D" stroke-width="6"/>
+  <path d="M168 176l9 9 19-20" fill="none" stroke="#0F172A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -81,6 +81,16 @@ def init_root(root: Path, dry_run: bool, collab: str = "open") -> int:
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(render(src.read_text(encoding="utf-8"), common.DEFAULT_ACADEMIC), encoding="utf-8")
 
+    # 第五模块（规）：组内标准目录默认初始化为空目录，通过 lab_protocol.py new 按模板新建
+    protocols_rel = common.DEFAULT_PATHS["group_standards"]
+    protocols_dir = root / protocols_rel
+    if protocols_dir.exists():
+        skipped.append(f"{protocols_rel}/")
+    else:
+        created.append(f"{protocols_rel}/")
+        if not dry_run:
+            protocols_dir.mkdir(parents=True, exist_ok=True)
+
     cfg_path = root / "lab.config.json"
     cfg_state = "已存在，跳过"
     if not cfg_path.exists():

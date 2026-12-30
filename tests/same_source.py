@@ -26,6 +26,7 @@ VARIANT_FILES = {
     "DISTRIBUTION-BETA.md",
     "LICENSE-public.txt",
     "scripts/make_dist.py",
+    "skills/lab-ops/scripts/make_dist.py",
     "INSTALL.md",
 }
 

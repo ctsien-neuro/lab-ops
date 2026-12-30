@@ -12,17 +12,13 @@
 
 | 模块 | 记录什么 | 自动检查什么 |
 | --- | --- | --- |
-| 人员 | 在校名单、毕业生名录 | 年级按入学年月重算，毕业到期未转档会点名 |
-| 课题 | 索引 + 每课题一个目录（立项书 / 档案 / 协议 / 记录 / 归档） | 索引与目录是否对得上、档案是否停更 |
-| 灵感 | 收件箱，四条件齐了才升格成课题 | 积压超过 90 天的待判想法 |
-| 设备 | 主台账 + 可选单机档案 | 所有「下次*」列的到期项、日期倒挂 |
-| 组内标准 Protocol | `实验资源/组内标准/` 下的通用 Protocol（模板成文、命名、归档、改版） | 文件夹与文件同名、七字段、版本/日期/变更记录一致 |
+| 人员（人） | 在校名单、毕业生名录 | 年级按入学年月重算，毕业到期未转档会点名 |
+| 课题（事） | 索引 + 每课题一个目录（立项书 / 档案 / 协议 / 记录 / 归档） | 索引与目录是否对得上、档案是否停更 |
+| 灵感（思） | 收件箱，四条件齐了才升格成课题 | 积压超过 90 天的待判想法 |
+| 设备（器） | 主台账 + 可选单机档案 | 所有「下次*」列的到期项、日期倒挂 |
+| 组内标准 Protocol（规） | `protocols/`（或 `paths.group_standards`）下的全组通用 Protocol（固定模板成文、命名、归档、改版，`scripts/lab_protocol.py`） | 文件夹与文件同名、七字段、版本/日期/变更记录一致（由 `lab_check.py` 一并体检） |
 
-## 组内标准 Protocol
-
-**group-protocol** 是第五套记录，和人员、课题、灵感、设备并列。讨论完，说一句「把刚才讨论写成 protocol 并归档」，agent 就按固定模板成文、命名、存进 `实验资源/组内标准/`；
-改版时旧版进 `归档/`、版本号 +1、变更记录追加一行。规则见 `references/group-protocol.md`，
-命令是 `scripts/lab_protocol.py`（new / revise / check / list）。
+`lab_check.py` 一次只读过完五套记录。组内讨论定下一套通用做法后，直接对 agent 说一句「把刚才讨论写成 protocol 并归档」，就会按固定模板成文存入组内标准目录；改版时旧版自动归档、版本号递增并追加变更记录。
 
 ## 使用效果（Codex 桌面 App 风格演示）
 
@@ -48,37 +44,45 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.3-public.zip`；也可以 `git clone`）。
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页同时提供两份最小运行包：`lab-ops-v1.3-google-plugin.zip` 与 `lab-ops-v1.3-skill.zip`；也可以 `git clone`）。
 
-把 `lab-ops/` 放进 agent 的技能目录：
-
-- DeepSeek Harness：`~/.dsh/skills/lab-ops/`
-- Claude Code：`~/.claude/skills/lab-ops/`
+- **作为插件使用（Google Antigravity / Codex）**：直接把本仓库根目录（或解压 `lab-ops-v1.3-google-plugin.zip`）放到 `~/.gemini/config/plugins/lab-ops/`（或工作区 `.agents/plugins/lab-ops/`），或在 Codex 中作为本地插件目录加载。
+- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v1.3-skill.zip`（或复制本仓库里的 `skills/lab-ops/`）到对应平台的技能目录，例如：
+  - DeepSeek Harness：`~/.dsh/skills/lab-ops/`
+  - Google Antigravity（单技能模式）：`~/.gemini/config/skills/lab-ops/`
+  - Codex：`~/.codex/skills/lab-ops/`（或项目内 `.codex/skills/lab-ops/`）
 
 只要求 Python 3.8+，无第三方依赖。也可以完全不用 agent，直接跑脚本。
 
 ## 开始用
 
 ```bash
-python scripts/lab_init.py --root ~/lab --collab open
-python scripts/lab_check.py
+python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open
+python skills/lab-ops/scripts/lab_check.py
 ```
 
-先读 `QUICKSTART.md`（一页，给 PI 的日常操作），安装与接管已有目录见 `INSTALL.md`。
+（若安装的是独立 Skill 压缩包，在技能目录内直接运行 `python scripts/lab_init.py` 与 `python scripts/lab_check.py`。）
+
+先读 `QUICKSTART.md`（一页，给 PI 的日常操作），插件与技能安装、接管已有目录见 `INSTALL.md`。
 
 ## 目录结构
 
 ```
-SKILL.md            agent 读的：路由与通则
-QUICKSTART.md       人读的：一页上手
-INSTALL.md          安装 / 接管 / 升级 / 分发前检查
-references/         各模块的细则、可改与不可改的边界（含 group-protocol）
-scripts/            init / check / roster / equip / archive / guard / lab_protocol
-tests/              smoke.py（38 条，覆盖全部功能，含 group-protocol 模块）、
-                    preflight.py（发布前体检）、desensitize.py（脱敏）
-assets/templates/   空模板、课题目录骨架与 group-protocol 模板
-docs/showcase/      Codex 桌面 App 风格演示图（虚构数据，分 zh/ 与 en/）
-docs/               social-preview-1280x640.png（英文社交预览图）
+plugin.json                 Google Antigravity 插件清单
+assets/logo.svg             插件图标
+rules/AGENTS.md             插件级行为守则（仅启用插件时生效）
+skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill）：
+  SKILL.md                  agent 读的：路由与通则
+  references/               五个模块的细则、可改与不可改的边界
+  scripts/                  init / check / roster / equip / archive / guard / lab_protocol
+  assets/templates/         空模板、课题目录骨架与组内标准模板
+QUICKSTART.md               人读的：一页上手
+INSTALL.md                  安装（插件与 Skill） / 接管 / 升级 / 分发前检查
+tests/                      smoke.py（47 条，覆盖全部五个模块与双目标白名单打包）、
+                            preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
+                            pack_dist.py（最小运行集双目标打包）
+docs/showcase/              Codex 桌面 App 风格演示图（虚构数据，分 zh/ 与 en/）
+docs/                       social-preview-1280x640.png（英文社交预览图）
 ```
 
 ## 定制

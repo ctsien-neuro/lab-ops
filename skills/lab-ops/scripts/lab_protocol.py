@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""group-protocol：组内标准 Protocol 的新建、改版归档与体检。
+"""组内标准 Protocol（第五模块「规」）：新建、改版归档、列表与体检。
 
     python scripts/lab_protocol.py new    --name 02-协议-<主题> --category <分类> --title "<标题> Protocol" ...
     python scripts/lab_protocol.py revise <文件名或路径> --level minor|major --change "..." --why "..."
     python scripts/lab_protocol.py check  [文件或目录]
     python scripts/lab_protocol.py list
 
-目录默认从 lab.config.json 的 paths.group_standards 读（没有则从
-paths.projects_root 同级推导 实验资源/组内标准）；也可以用 --standards-dir 指定。
+目录按统一配置顺序从 lab.config.json 的 paths.group_standards 读取（默认 protocols/，
+旧配置未填该字段时自动兼容已有的 实验资源/组内标准）；也可用 --config 或 --standards-dir 指定。
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import shutil
 import sys
 from datetime import date
 from pathlib import Path
+
+import lab_common as common
 
 SKILL = Path(__file__).resolve().parent.parent
 TEMPLATE = SKILL / "assets" / "templates" / "group-protocol.md"
@@ -43,99 +44,45 @@ DEFAULTS = {
 }
 
 
-def setup_stdout() -> None:
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-        except Exception:
-            pass
-
-
 # --------------------------------------------------------------------------
-# 定位「实验资源/组内标准」
+# 定位组内标准目录（复用 lab_common 统一配置查找顺序）
 # --------------------------------------------------------------------------
-def _locate_config() -> Path | None:
-    env = os.environ.get("LAB_CONFIG")
-    if env:
-        p = Path(env).expanduser()
-        if p.exists():
-            return p
-    here = Path.cwd().resolve()
-    for directory in (here, *here.parents):
-        candidate = directory / "lab.config.json"
-        if candidate.exists():
-            return candidate
-    dsh_home = os.environ.get("DSH_HOME")
-    if dsh_home:
-        candidate = Path(dsh_home) / "lab.config.json"
-        if candidate.exists():
-            return candidate
-    fallback = Path.home() / ".dsh" / "lab.config.json"
-    return fallback if fallback.exists() else None
-
-
-def _from_config(cfg_path: Path) -> tuple[Path | None, str]:
-    try:
-        raw = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
-    except Exception:
-        return None, ""
-    root = Path(raw.get("root", ".")).expanduser()
-    if not root.is_absolute():
-        root = (cfg_path.parent / root).resolve()
-    paths = raw.get("paths") or {}
-
-    def resolve(value: str) -> Path:
-        p = Path(value).expanduser()
-        return p if p.is_absolute() else (root / p)
-
-    gs = paths.get("group_standards")
-    if gs:
-        p = resolve(gs)
-        if p.is_dir():
-            return p.resolve(), f"{cfg_path} → paths.group_standards"
-
-    # 没有专门字段时，从课题目录的同级推导：<workspace>/实验资源/组内标准
-    pr = paths.get("projects_root")
-    if pr:
-        p = resolve(pr)
-        for candidate in (p.parent / "实验资源" / "组内标准", p.parent.parent / "实验资源" / "组内标准"):
-            if candidate.is_dir():
-                return candidate.resolve(), f"{cfg_path} → 从 projects_root 推导"
-
-    for candidate in (root / "实验资源" / "组内标准", root / "组内标准"):
-        if candidate.is_dir():
-            return candidate.resolve(), f"{cfg_path} → 从 root 推导"
-    return None, ""
-
-
-def find_standards(explicit: str | None = None) -> tuple[Path, str]:
+def find_standards(
+    explicit: str | None = None,
+    config_path: str | None = None,
+) -> tuple[Path, str, Path | None]:
+    """返回 (组内标准目录, 来源说明, 实验室根目录或None)。"""
     if explicit:
         p = Path(explicit).expanduser()
         if not p.is_absolute():
             p = Path.cwd() / p
-        return p.resolve(), "命令行 --standards-dir"
+        return p.resolve(), "命令行 --standards-dir", None
     env = os.environ.get("GROUP_PROTOCOL_DIR")
     if env:
         p = Path(env).expanduser().resolve()
-        return p, "$GROUP_PROTOCOL_DIR"
+        return p, "$GROUP_PROTOCOL_DIR", None
 
+    if config_path:
+        cfg = common.load_config(config_path)
+        return cfg["paths"]["group_standards"], f"{cfg['config_file']}（{cfg['source']}）", cfg["root"]
+
+    cfg_file, _ = common.find_config(None)
+    if cfg_file is not None and cfg_file.exists():
+        cfg = common.load_config(None)
+        return cfg["paths"]["group_standards"], f"{cfg['config_file']}（{cfg['source']}）", cfg["root"]
+
+    # 无 lab.config.json 时的独立目录兜底（向上查找已有目录）
     here = Path.cwd().resolve()
     for directory in (here, *here.parents):
-        for rel in (Path("实验资源") / "组内标准", Path("组内标准")):
+        for rel in (Path("protocols"), Path("实验资源") / "组内标准", Path("组内标准")):
             candidate = directory / rel
             if candidate.is_dir():
-                return candidate.resolve(), f"当前目录向上查找：{candidate}"
-
-    cfg = _locate_config()
-    if cfg:
-        found, source = _from_config(cfg)
-        if found:
-            return found, source
+                return candidate.resolve(), f"当前目录向上查找：{candidate}", directory
 
     raise SystemExit(
-        "找不到组内标准目录（实验资源/组内标准）。\n"
-        "三种办法：\n"
-        "  1. 在 lab.config.json 的 paths 里加 \"group_standards\": \"<...>/实验资源/组内标准\"\n"
+        "找不到组内标准目录。\n"
+        "解决办法（任选其一）：\n"
+        "  1. 先初始化实验室或通过 --config 指向 lab.config.json（默认使用 paths.group_standards）\n"
         "  2. 设环境变量 GROUP_PROTOCOL_DIR\n"
         "  3. 命令行加 --standards-dir <目录>"
     )
@@ -310,13 +257,23 @@ def bump_version(v: str, level: str) -> str:
 # --------------------------------------------------------------------------
 # new
 # --------------------------------------------------------------------------
-def _location_for(folder: Path, standards: Path) -> str:
-    # 与已生成 Protocol 一致：相对 workspace 根的路径（实验资源/组内标准/...），posix 斜杠，带尾斜杠
-    try:
-        rel = folder.resolve().relative_to(standards.parent.parent.resolve())
-        return rel.as_posix().rstrip("/") + "/"
-    except ValueError:
-        return folder.resolve().as_posix().rstrip("/") + "/"
+def _location_for(folder: Path, standards: Path, lab_root: Path | None = None) -> str:
+    # 优先相对实验室根目录（如 protocols/... 或 实验资源/组内标准/...），posix 斜杠，带尾斜杠
+    candidates: list[Path] = []
+    if lab_root is not None:
+        candidates.append(lab_root.resolve())
+    if standards.name == "组内标准" and standards.parent.name == "实验资源":
+        candidates.append(standards.parent.parent.resolve())
+    candidates.append(standards.parent.resolve())
+
+    resolved_folder = folder.resolve()
+    for base in candidates:
+        try:
+            rel = resolved_folder.relative_to(base)
+            return rel.as_posix().rstrip("/") + "/"
+        except ValueError:
+            continue
+    return resolved_folder.as_posix().rstrip("/") + "/"
 
 
 def _safe_name(name: str) -> str:
@@ -328,7 +285,7 @@ def _safe_name(name: str) -> str:
 
 
 def cmd_new(args) -> int:
-    standards, source = find_standards(args.standards_dir)
+    standards, source, lab_root = find_standards(args.standards_dir, getattr(args, "config", None))
     name = _safe_name(args.name)
     if not name.startswith(PREFIX):
         name = PREFIX + name
@@ -360,7 +317,7 @@ def cmd_new(args) -> int:
     version = args.version or "v1"
     parse_version(version)
 
-    location = _location_for(protocol_dir, standards) if standards.exists() else _location_for(protocol_dir, standards)
+    location = _location_for(protocol_dir, standards, lab_root)
     text = TEMPLATE.read_text(encoding="utf-8")
     mapping = {
         "{{TITLE}}": title,
@@ -404,13 +361,13 @@ def cmd_new(args) -> int:
 # --------------------------------------------------------------------------
 # revise
 # --------------------------------------------------------------------------
-def _resolve_protocol_path(value: str, standards: str | None) -> Path:
+def _resolve_protocol_path(value: str, standards: str | None, config_path: str | None = None) -> Path:
     p = Path(value).expanduser()
     if p.is_file():
         return p.resolve()
-    if standards or not p.is_absolute():
+    if standards or config_path or not p.is_absolute():
         try:
-            root, _ = find_standards(standards)
+            root, _, _ = find_standards(standards, config_path)
         except SystemExit:
             root = None
         if root:
@@ -423,7 +380,7 @@ def _resolve_protocol_path(value: str, standards: str | None) -> Path:
 
 
 def cmd_revise(args) -> int:
-    target = _resolve_protocol_path(args.file, args.standards_dir)
+    target = _resolve_protocol_path(args.file, args.standards_dir, getattr(args, "config", None))
     if ARCHIVE_DIR in target.parts:
         raise SystemExit("这是归档里的旧版本，不能改。请改现行版（上级目录里的同名 .md）。")
     text = target.read_text(encoding="utf-8")
@@ -562,8 +519,34 @@ def _display(p: Path, root: Path) -> str:
         return str(p)
 
 
+def audit_standards(standards_dir: Path) -> tuple[list[str], list[str], list[dict]]:
+    """供 lab_check.py 全库体检统一调用：返回 (错误列表, 提示列表, Protocol 摘要列表)。"""
+    if not standards_dir.exists():
+        return [], [], []
+    files = protocol_files(standards_dir)
+    problems: list[str] = []
+    tips: list[str] = []
+    items: list[dict] = []
+    for p in files:
+        rel = _display(p, standards_dir)
+        errors, warnings, fields = check_one(p, standards_dir)
+        for err in errors:
+            problems.append(f"组内标准「{rel}」：{err}")
+        for warn in warnings:
+            tips.append(f"组内标准「{rel}」：{warn}")
+        items.append(
+            {
+                "path": rel,
+                "version": fields.get("版本", ""),
+                "date": fields.get("日期", ""),
+                "status": fields.get("文件状态", ""),
+            }
+        )
+    return problems, tips, items
+
+
 def cmd_check(args) -> int:
-    root, source = find_standards(args.standards_dir)
+    root, source, _ = find_standards(args.standards_dir, getattr(args, "config", None))
     if args.target:
         t = Path(args.target).expanduser()
         if not t.exists():
@@ -574,12 +557,14 @@ def cmd_check(args) -> int:
             files = [t.resolve()]
         else:
             raise SystemExit(f"找不到：{args.target}")
+        if not files:
+            print("没有找到任何 02-协议-*.md。")
+            return 1
     else:
-        files = protocol_files(root)
-
-    if not files:
-        print("没有找到任何 02-协议-*.md。")
-        return 1
+        files = protocol_files(root) if root.exists() else []
+        if not files:
+            print("0 份 Protocol，0 个错误。")
+            return 0
 
     bad = 0
     for p in files:
@@ -597,7 +582,9 @@ def cmd_check(args) -> int:
 
 
 def cmd_list(args) -> int:
-    root, source = find_standards(args.standards_dir)
+    root, source, _ = find_standards(args.standards_dir, getattr(args, "config", None))
+    if not root.exists():
+        return 0
     for p in protocol_files(root):
         fields = read_meta(p.read_text(encoding="utf-8"))
         print(f"{fields.get('版本', '?'):<5} {fields.get('日期', '?'):<10} {_display(p, root)}")
@@ -606,13 +593,14 @@ def cmd_list(args) -> int:
 
 # --------------------------------------------------------------------------
 def main() -> int:
-    setup_stdout()
-    ap = argparse.ArgumentParser(description="group-protocol：组内标准 Protocol 工具")
+    common.setup_stdout()
+    ap = argparse.ArgumentParser(description="组内标准 Protocol（第五模块「规」）工具")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--standards-dir", dest="standards_dir", default=None)
+    shared = argparse.ArgumentParser(add_help=False)
+    shared.add_argument("--standards-dir", dest="standards_dir", default=None, help="直接指定组内标准目录")
+    shared.add_argument("--config", dest="config", default=None, help="lab.config.json 路径")
 
-    p = sub.add_parser("new", parents=[common], help="新建一份 Protocol（照固定模板起骨架）")
+    p = sub.add_parser("new", parents=[shared], help="新建一份 Protocol（照固定模板起骨架）")
     p.add_argument("--name", required=True, help="文件名/文件夹名，如 02-协议-示例主题")
     p.add_argument("--title", required=True, help="H1 标题，末尾会自动补 Protocol")
     p.add_argument("--category", default="", help="组内标准下的分类子目录（可选）")
@@ -628,7 +616,7 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_new)
 
-    p = sub.add_parser("revise", parents=[common], help="改版：归档旧版、版本号+1、追加变更记录")
+    p = sub.add_parser("revise", parents=[shared], help="改版：归档旧版、版本号+1、追加变更记录")
     p.add_argument("file", help="现行版 .md 的路径，或相对组内标准目录的路径/文件名")
     p.add_argument("--level", choices=("minor", "major"), default="minor")
     p.add_argument("--change", required=True, help="改了什么（写进变更记录）")
@@ -637,11 +625,11 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=cmd_revise)
 
-    p = sub.add_parser("check", parents=[common], help="体检 Protocol 元数据/模板/变更记录")
+    p = sub.add_parser("check", parents=[shared], help="体检 Protocol 元数据/模板/变更记录")
     p.add_argument("target", nargs="?", default=None)
     p.set_defaults(func=cmd_check)
 
-    p = sub.add_parser("list", parents=[common], help="列出所有 Protocol 的版本")
+    p = sub.add_parser("list", parents=[shared], help="列出所有 Protocol 的版本")
     p.set_defaults(func=cmd_list)
 
     args = ap.parse_args()

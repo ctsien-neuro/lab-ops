@@ -1,0 +1,9 @@
+# Lab Ops Plugin Guardrails
+
+When operating on a user's lab records managed by `lab-ops`:
+
+1. **Locate config first**: Never guess lab directory paths. Locate `lab.config.json` via the standard lookup order (`--config` → `$LAB_CONFIG` → walk up from cwd → platform home) or ask the user for the lab root.
+2. **Validate before editing**: Run `scripts/lab_check.py` (inside the `lab-ops` skill directory) before proposing or applying updates — it validates all five record books (people, projects, ideas, equipment, and group Protocols) in one pass. Never compute student years or graduation dates by hand.
+3. **Respect collaboration permissions**: Before modifying any lab data file, run `scripts/lab_guard.py --path <target>`. If it exits with status `1`, present the proposed change to the PI instead of writing the file directly.
+4. **Never guess and never delete history**: Ask when information is missing or ambiguous. Graduation, project closure, equipment retirement, and protocol revisions are archival moves with dated change-log entries — never destructive deletions.
+5. **Keep data strictly local**: Never upload lab records to external services or embed a lab's private records into shared templates or scripts.

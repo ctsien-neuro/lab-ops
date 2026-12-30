@@ -6,7 +6,17 @@ __pycache__/
 # 结题归档时自动留的索引备份（git 本身就是备份，不用再留一份）
 *.bak-*
 
+# 本机配置、私有凭据与本地开发规则（严禁提交到仓库或打进分发包）
+lab.config.json
+.env
+.env.*
+*.local.*
+.agents/
+.agent/
+dist/
+
 # 各平台的系统垃圾
 .DS_Store
 Thumbs.db
 desktop.ini
+

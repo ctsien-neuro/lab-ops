@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""分发前脱敏检查：用本实验室的数据文件当基线，反查技能目录有没有带出去。
+"""分发前脱敏检查：通用隐私/路径/凭据扫描 + 本实验室外部数据基线反查。
 
-思路比手写黑名单可靠：从 TEAM.md / ALUMNI.md / EQUIPMENT.md / 课题索引 里抽出
-姓名、拼音、缩写、课题名、设备型号，再去技能目录里逐个搜。凡是数据里有的词，
-出现在技能里就是可疑。
+支持两种用法：
+1. 仅通用扫描（无需指定数据文件，每次体检都应跑）：
+       python tests/desensitize.py
+2. 叠加本实验室外部数据基线（最可靠，绝不把真实词条写死进仓库）：
+       python tests/desensitize.py --against D:\\lab\\people\\TEAM.md D:\\lab\\equipment\\EQUIPMENT.md
+       python tests/desensitize.py --against-dir D:\\lab
 
-    python tests/desensitize.py --against D:\\lab\\people\\TEAM.md D:\\lab\\equipment\\EQUIPMENT.md
-    python tests/desensitize.py --against <文件...> --skill <技能目录>
+检查项：
+- 通用规则：Windows/POSIX 绝对路径、真实用户名目录、邮箱、手机号、内网 IP、常见 API Key / Token、私钥、凭据字样
+- 数据基线：从外部实验室数据文件抽取姓名、拼音、缩写、课题名、设备名与型号，反查目标目录是否泄露或引用
 
-另外总会检查：绝对路径、邮箱、电话、密钥、URL 里的私有字段。
 退出码 0 = 干净，1 = 命中。
 """
 
@@ -21,18 +24,28 @@ import sys
 from pathlib import Path
 
 GENERIC_PATTERNS = [
-    (r"[A-Za-z]:\\+[^\s|`\"',;]+", "Windows 绝对路径"),
-    (r"/(?:home|Users)/[^\s|`\"',;]+", "POSIX 绝对路径"),
+    (r"(?<![A-Za-z0-9_/:])[A-Za-z]:\\+[^\s|`\"',;)>]+", "Windows 绝对路径"),
+    (r"(?<![A-Za-z0-9_/:])[A-Za-z]:/[A-Za-z0-9_\u4e00-\u9fa5.-][^\s|`\"',;)>]*", "Windows 绝对路径"),
+    (r"/(?:home|Users)/[^\s|`\"',;)>]+", "POSIX 用户目录路径"),
     (r"[\w.+-]+@[\w-]+\.[\w.]+", "邮箱"),
     (r"(?<!\d)1[3-9]\d{9}(?!\d)", "手机号"),
+    (
+        r"(?<!\d)(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?!\d)",
+        "内网 IP 地址",
+    ),
     (r"sk-[A-Za-z0-9]{16,}", "疑似 API key"),
+    (r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}", "疑似 GitHub token"),
+    (r"github_pat_[A-Za-z0-9_]{20,}", "疑似 GitHub PAT"),
+    (r"AIza[0-9A-Za-z_-]{20,}", "疑似 Google API key"),
+    (r"AKIA[0-9A-Z]{16}", "疑似 AWS Access Key"),
+    (r"xox[baprs]-[A-Za-z0-9-]{10,}", "疑似 Slack token"),
     (r"BEGIN [A-Z ]*PRIVATE KEY", "私钥"),
-    (r"(?i)(api[_-]?key|password|token)\s*[:=]\s*\S+", "凭据字样"),
+    (r"(?i)(api[_-]?key|password|passwd|secret[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['\"]?[^\s'\"`,;]{6,}", "凭据字样"),
 ]
 
 # 文档里的示例路径/邮箱不算泄露
 PLACEHOLDER_RE = re.compile(
-    r"^(?:[A-Za-z]:\\+(?:lab|path|your[-_]?lab|示例)[^|`]*"
+    r"^(?:[A-Za-z]:(?:\\+|/)(?:lab|path|your[-_]?lab|示例)[^|`]*"
     r"|/path/to[^|`]*"
     r"|you@example\.com"
     r"|[\w.+-]+@example\.(?:com|org))$",
@@ -45,14 +58,51 @@ SAMPLE_WHITELIST = {
     "某装置", "测试用", "自定义课题", "痛觉敏化",
 }
 
-TEXT_SUFFIXES = {".md", ".py", ".json", ".txt", ".yml", ".yaml", ".toml", ".cff"}
+TEXT_SUFFIXES = {
+    ".md", ".py", ".json", ".txt", ".yml", ".yaml", ".toml", ".cff",
+    ".sh", ".ps1", ".bat", ".cmd", ".cfg", ".ini", ".csv", ".tsv",
+    ".xml", ".html", ".css", ".js", ".ts", ".env",
+}
 
+DATA_DIR_SUFFIXES = {".md", ".txt", ".tsv", ".csv", ".json"}
+DEFAULT_SKIP_DIRS = {".git", "__pycache__"}
 
 TOKEN_COLUMNS = ("姓名", "拼音", "缩写", "姓氏", "课题名", "名称", "型号", "负责人", "学生")
 
 
+def collect_data_files(files: list[Path], dirs: list[Path]) -> list[Path]:
+    """合并显式文件与目录递归发现的外部实验室数据文件。"""
+    collected: list[Path] = []
+    seen: set[Path] = set()
+
+    def push(path: Path) -> None:
+        resolved = path.expanduser().resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            collected.append(resolved)
+
+    for f in files:
+        push(f)
+    for d in dirs:
+        root = d.expanduser().resolve()
+        if not root.exists():
+            print(f"跳过（目录不存在）：{d}")
+            continue
+        if root.is_file():
+            push(root)
+            continue
+        for p in sorted(root.rglob("*")):
+            if not p.is_file():
+                continue
+            if any(part in DEFAULT_SKIP_DIRS for part in p.parts):
+                continue
+            if p.suffix.lower() in DATA_DIR_SUFFIXES:
+                push(p)
+    return collected
+
+
 def tokens_from_data(paths: list[Path]) -> dict[str, str]:
-    """从实验室数据文件里抽取敏感词。返回 {词: 来源说明}。
+    """从外部实验室数据文件里抽取敏感词。返回 {词: 来源说明}。
 
     只从「姓名 / 拼音 / 缩写 / 课题名 / 名称 / 型号」这些列取，
     避免把状态词、日期也当成敏感词，否则满屏误报。
@@ -73,7 +123,10 @@ def tokens_from_data(paths: list[Path]) -> dict[str, str]:
         if not path.exists():
             print(f"跳过（不存在）：{path}")
             continue
-        text = path.read_text(encoding="utf-8")
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
         block: list[list[str]] = []
         for line in text.splitlines() + [""]:
             if line.strip().startswith("|"):
@@ -97,28 +150,42 @@ def tokens_from_data(paths: list[Path]) -> dict[str, str]:
     return tokens
 
 
-def scan(skill: Path, tokens: dict[str, str], allow: set[str] | None = None) -> list[tuple[Path, int, str, str, str]]:
+def scan(
+    skill: Path,
+    tokens: dict[str, str],
+    allow: set[str] | None = None,
+    file_allow: dict[str, set[str]] | None = None,
+    skip_dirs: set[str] | None = None,
+) -> list[tuple[Path, int, str, str, str]]:
     hits = []
+    global_allow = allow or set()
+    scoped_allow = file_allow or {}
+    ignored_dirs = DEFAULT_SKIP_DIRS | (skip_dirs or set())
+
     for path in sorted(skill.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+        if not path.is_file():
             continue
-        if "__pycache__" in path.parts:
+        rel = path.relative_to(skill)
+        if any(part in ignored_dirs for part in rel.parts):
+            continue
+        if path.suffix.lower() not in TEXT_SUFFIXES and path.name != ".env":
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except UnicodeDecodeError:
             continue
+        rel_posix = rel.as_posix()
+        allowed_here = global_allow | scoped_allow.get(rel_posix, set())
         for lineno, line in enumerate(lines, 1):
             for token, origin in tokens.items():
-                if token in SAMPLE_WHITELIST:
+                if token in SAMPLE_WHITELIST or token in allowed_here:
                     continue
                 if token in line:
                     hits.append((path, lineno, token, origin, line.strip()))
-            allow = allow or set()
             for pattern, label in GENERIC_PATTERNS:
                 for match in re.finditer(pattern, line):
                     matched = match.group(0).strip()
-                    if PLACEHOLDER_RE.match(matched) or matched in allow:
+                    if PLACEHOLDER_RE.match(matched) or matched in allowed_here:
                         continue
                     hits.append((path, lineno, label, "通用规则", line.strip()))
                     break
@@ -136,19 +203,29 @@ def scan(skill: Path, tokens: dict[str, str], allow: set[str] | None = None) -> 
 
 def main() -> int:
     ap = argparse.ArgumentParser(add_help=True)
-    ap.add_argument("--against", nargs="+", required=True, help="本实验室数据文件，作为基线")
-    ap.add_argument("--skill", default=None, help="技能目录，默认本脚本的上级目录")
+    ap.add_argument("--against", nargs="*", default=[], help="本实验室外部数据文件，作为基线（可省略以仅跑通用扫描）")
+    ap.add_argument("--against-dir", nargs="*", default=[], help="本实验室外部数据目录，递归抽取基线词条")
+    ap.add_argument("--skill", default=None, help="目标目录，默认本脚本的上级目录")
     ap.add_argument("--allow", action="append", default=[], help="显式允许的公开联系信息（如作者邮箱，可重复）")
+    ap.add_argument("--skip-dir", action="append", default=[], help="额外跳过的顶层/子目录名（可重复）")
     args = ap.parse_args()
 
     skill = Path(args.skill).resolve() if args.skill else Path(__file__).resolve().parent.parent
-    tokens = tokens_from_data([Path(p) for p in args.against])
-    print(f"基线词条：{len(tokens)} 个（来自 {len(args.against)} 个文件）")
+    data_files = collect_data_files([Path(p) for p in args.against], [Path(p) for p in args.against_dir])
+    tokens = tokens_from_data(data_files) if data_files else {}
+
+    if data_files:
+        print(f"基线词条：{len(tokens)} 个（来自 {len(data_files)} 个外部文件）")
+    else:
+        print("基线词条：0 个（仅通用隐私/路径/凭据扫描）")
     print(f"扫描目录：{skill}\n")
 
-    hits = scan(skill, tokens, set(args.allow))
+    hits = scan(skill, tokens, set(args.allow), skip_dirs=set(args.skip_dir))
     if not hits:
-        print("没有命中：技能目录里没有出现你数据里的词，也没有绝对路径 / 邮箱 / 密钥。")
+        if data_files:
+            print("没有命中：目标目录未出现外部基线词条，也没有绝对路径 / 邮箱 / 手机号 / 内网 IP / 密钥。")
+        else:
+            print("没有命中：目标目录没有绝对路径 / 邮箱 / 手机号 / 内网 IP / 密钥。")
         return 0
 
     print(f"命中 {len(hits)} 处：\n")

@@ -1,8 +1,9 @@
-# 组内标准 Protocol（group-protocol）
+# 组内标准 Protocol
+
+数据：`protocols/`（默认），或在 `lab.config.json` 的 `paths.group_standards` 指定（未配置该字段的旧库会自动兼容已有的 `实验资源/组内标准/`）。
 
 把一次讨论沉淀成**组内标准 Protocol**：一份学生能照做、能转发、能长期维护的 Markdown。
-它和 lab-ops 的「课题协议」（`课题/<人>/<课题>/02-协议-*.md`）不是一回事：
-这里管的是 `实验资源/组内标准/` 下的通用标准。它是 lab-ops 的五个记录模块之一，与人员、课题、灵感、设备并列，入口是 lab-ops 的 `SKILL.md`。
+注意区分两类协议：课题目录下的 `projects/<负责人>/<课题>/02-协议-*.md` 管单个课题的具体实验步骤；这里管的是全组通用的方法与工作标准（第五套记录「规」）。
 
 ## 触发
 
@@ -19,7 +20,7 @@
 2. `references/group-protocol-authoring.md` —— 怎么把讨论写成一份合格 Protocol（内容要求）
 3. `assets/templates/group-protocol.md` —— 固定模板
 
-脚本在 `scripts/lab_protocol.py`，在 lab-ops 技能目录下运行；也可以用 `<lab-ops>/scripts/lab_protocol.py`。
+脚本为 `scripts/lab_protocol.py`（自动按统一顺序读取 `lab.config.json`，支持 `--config` 或 `--standards-dir`）；全库体检 `scripts/lab_check.py` 也会一并检查所有现行组内标准。写盘或改版前同样先跑 `scripts/lab_guard.py --path <目标文件>` 检查协作权限。
 
 ## 流程
 
@@ -55,7 +56,7 @@ python scripts/lab_protocol.py new --name "02-协议-示例主题" --category "<
 4. **体检**：`python scripts/lab_protocol.py check <文件>`
 
    `OK` 且 0 错误才算完成；warning 尽量消掉。
-5. **归档**：文件已经在最终位置（`实验资源/组内标准/…`），不用再搬家。
+5. **归档**：文件已经在最终位置（`protocols/…` 或 `paths.group_standards` 指定目录），不用再搬家。
 
 ### 第 2 步：改版
 
@@ -93,6 +94,6 @@ python scripts/lab_protocol.py revise "<分类>/02-协议-<主题>/02-协议-<�
 - **不覆盖旧版**：旧版一律进 `归档/`；文件名永远不带版本号，版本只在头部表格与变更记录。
 - **固定模板**：头部表格七个字段一个不能少；末尾必须有「## 变更记录」四列表。
 - **命名**：`02-协议-<主题>`；文件夹与文件名同名；`.md` 是唯一源。
-- **分类**：有系列分类目录就放对应分类，否则放 `组内标准/` 根下；在已经有 `00-说明-…` 的系列里
+- **分类**：有系列分类目录就放对应分类，否则放组内标准根目录；在已经有 `00-说明-…` 的系列里
   新增或删除 Protocol 时，同步更新该说明文档的对应章节与变更记录。
 - **脚本**：只用 Python 3.8+ 标准库。不要手改脚本建好的归档文件；要再改版就再走一次 revise。

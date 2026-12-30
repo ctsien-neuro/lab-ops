@@ -20,6 +20,7 @@ DEFAULT_PATHS = {
     "equipment": "equipment/EQUIPMENT.md",
     "projects_index": "projects/INDEX.md",
     "projects_root": "projects",
+    "group_standards": "protocols",
 }
 
 DEFAULT_ACADEMIC = {
@@ -31,7 +32,7 @@ DEFAULT_ACADEMIC = {
 
 COLLAB_MODES = {
     "open": "谁都能改，改完留痕",
-    "file": "文件级：立项书 PI 独占，档案学生可改",
+    "file": "文件级：立项书与组内标准 PI 独占，档案学生可改",
     "field": "字段级：每节标注谁可改（靠标注，脚本只提醒）",
     "pi-only": "只有 PI 写，其他人只读",
 }
@@ -86,10 +87,26 @@ def load_config(explicit: str | None = None) -> dict:
     root = Path(raw.get("root", ".")).expanduser()
     if not root.is_absolute():
         root = (base / root).resolve()
+    raw_paths = raw.get("paths") or {}
     paths = {}
-    for key, value in {**DEFAULT_PATHS, **raw.get("paths", {})}.items():
+    for key, value in {**DEFAULT_PATHS, **raw_paths}.items():
         p = Path(value).expanduser()
         paths[key] = p if p.is_absolute() else (root / p).resolve()
+
+    # 向后兼容 v1.x 老配置：未显式填写 group_standards 且默认 protocols/ 尚不存在时，自动识别已有的 实验资源/组内标准
+    gs_explicit = "group_standards" in raw_paths
+    if not gs_explicit and not paths["group_standards"].is_dir():
+        pr = paths["projects_root"]
+        legacy_candidates = (
+            root / "实验资源" / "组内标准",
+            root / "组内标准",
+            pr.parent / "实验资源" / "组内标准",
+            pr.parent.parent / "实验资源" / "组内标准",
+        )
+        for cand in legacy_candidates:
+            if cand.is_dir():
+                paths["group_standards"] = cand.resolve()
+                break
     academic = {**DEFAULT_ACADEMIC, **raw.get("academic", {})}
     collaboration = {**DEFAULT_COLLAB, **raw.get("collaboration", {})}
     mode = collaboration.get("mode")
@@ -116,6 +133,7 @@ def load_config(explicit: str | None = None) -> dict:
         "source": source,
         "root": root,
         "paths": paths,
+        "group_standards_explicit": gs_explicit,
         "academic": academic,
         "collaboration": collaboration,
         "roles": roles,

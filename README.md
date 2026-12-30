@@ -16,15 +16,9 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 | Projects | One index + one folder per project (proposal / project file / protocols / records / archive) | Index ↔ folder consistency; stale project files |
 | Ideas | Idea inbox; a thought is promoted to a project only when all four conditions are met | Pending ideas older than 90 days |
 | Equipment | Master ledger + optional per-instrument files | Due dates in every "next…" column; reversed dates |
-| Group Protocols | Lab-wide standard Protocols in the configured group-standards directory (fixed template, naming, archive, versioning) | Folder/file name match; seven metadata fields; version/date/change-log consistency |
+| Group Protocols | Lab-wide standard Protocols in `protocols/` (or `paths.group_standards`) — fixed template, naming, archive, and versioning via `scripts/lab_protocol.py` | Folder/file name match; seven metadata fields; version/date/change-log consistency (checked automatically by `lab_check.py`) |
 
-## Group Protocols
-
-**group-protocol** is the fifth record book, alongside people, projects, ideas and equipment. After a discussion settles, just say:
-
-> Turn the discussion above into a Protocol and file it.
-
-The agent writes it in the fixed template, names it, and stores it in the configured group-standards directory. On revision, the old version moves to the archive subfolder, the version number is bumped, and a change-log row is appended. Rules: `references/group-protocol.md`. Commands: `scripts/lab_protocol.py` (`new` / `revise` / `check` / `list`).
+`lab_check.py` audits all five record books in a single read-only pass. After a lab discussion settles on a shared workflow, just tell your agent *"Turn the discussion above into a Protocol and file it"* — it creates or revises the Protocol under `paths.group_standards` and archives prior versions automatically.
 
 ## In action — Codex desktop-style demo
 
@@ -50,37 +44,42 @@ The agent writes it in the fixed template, names it, and stores it in the config
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.3-public.zip`; `git clone` works too).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship both minimal-runtime zips — `lab-ops-v1.3-google-plugin.zip` and `lab-ops-v1.3-skill.zip`; `git clone` works too).
 
-Put the `lab-ops/` folder in your agent's skills directory:
-
-- DeepSeek Harness: `~/.dsh/skills/lab-ops/`
-- Claude Code: `~/.claude/skills/lab-ops/`
+- **As a plugin (Google Antigravity / Codex)**: put the repository root (or the extracted `lab-ops-v1.3-google-plugin.zip`) into `~/.gemini/config/plugins/lab-ops/` (or `.agents/plugins/lab-ops/` in a workspace), or load it as a local plugin directory in Codex.
+- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v1.3-skill.zip` — or copy `skills/lab-ops/` from this repo — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
 
 Requires Python 3.8+ only; no third-party dependencies. You can also run the scripts without an agent.
 
 ## Get started
 
 ```bash
-python scripts/lab_init.py --root ~/lab --collab open
-python scripts/lab_check.py
+python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open
+python skills/lab-ops/scripts/lab_check.py
 ```
 
-Read `QUICKSTART.md` first (one page for PIs; the detailed in-repo docs are currently in Chinese). For installation and adopting an existing folder, see `INSTALL.md`.
+(If you installed the standalone skill zip, run `python scripts/lab_init.py` and `python scripts/lab_check.py` from inside the skill folder.)
+
+Read `QUICKSTART.md` first (one page for PIs; the detailed in-repo docs are currently in Chinese). For installation, plugin packaging, and adopting an existing folder, see `INSTALL.md`.
 
 ## Repository layout
 
 ```
-SKILL.md            agent-facing routing and general rules
-QUICKSTART.md       one-page hands-on guide for PIs
-INSTALL.md          install / adopt / upgrade / pre-release checks
-references/         detailed rules for every module (incl. group-protocol), and what may or may not be changed
-scripts/            init / check / roster / equip / archive / guard / lab_protocol
-tests/              smoke.py (38 cases, covers all features incl. the group-protocol module),
-                    preflight.py (pre-release check), desensitize.py (privacy scan)
-assets/templates/   empty templates, project folder skeleton, group-protocol template
-docs/showcase/      Codex desktop-style demo screens (fictional data) — zh/ and en/
-docs/               social-preview-1280x640.png
+plugin.json                 Google Antigravity plugin manifest
+assets/logo.svg             plugin icon
+rules/AGENTS.md             plugin-level guardrails (active when plugin is enabled)
+skills/lab-ops/             single-source standalone Agent Skill:
+  SKILL.md                  agent-facing routing and general rules
+  references/               detailed rules for all five modules
+  scripts/                  init / check / roster / equip / archive / guard / lab_protocol
+  assets/templates/         empty templates, project skeleton, group-protocol template
+QUICKSTART.md               one-page hands-on guide for PIs
+INSTALL.md                  install (plugin & skill) / adopt / upgrade / pre-release checks
+tests/                      smoke.py (47 cases, covers all five modules and dual-target packaging),
+                            preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
+                            pack_dist.py (minimal allowlist packager for skill & Google plugin)
+docs/showcase/              Codex desktop-style demo screens (fictional data) — zh/ and en/
+docs/                       social-preview-1280x640.png
 ```
 
 ## Customization

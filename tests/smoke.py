@@ -21,7 +21,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent.parent
+SKILL = REPO / "skills" / "lab-ops"
 SCRIPTS = SKILL / "scripts"
 PY = sys.executable
 
@@ -48,6 +49,19 @@ def run(script: str, *args: str, cwd: Path | None = None, env: dict | None = Non
         [PY, str(SCRIPTS / script), *args],
         cwd=str(cwd) if cwd else None,
         env=clean,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+
+
+def run_test_tool(script: str, *args: str, cwd: Path | None = None):
+    """调用 tests/ 目录下的校验与打包工具。"""
+    proc = subprocess.run(
+        [PY, str(REPO / "tests" / script), *args],
+        cwd=str(cwd) if cwd else None,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -102,11 +116,13 @@ def main() -> int:
         base = tmp / "base"
         rc, out = run("lab_init.py", "--root", str(base))
         missing = [p for p in EXPECTED_FILES if not (base / p).exists()]
-        case("init 建出全部文件", rc == 0 and not missing, f"rc={rc} 缺：{missing}")
+        base_cfg_raw = json.loads((base / "lab.config.json").read_text(encoding="utf-8")) if (base / "lab.config.json").exists() else {}
+        protocols_ready = (base / "protocols").is_dir() and base_cfg_raw.get("paths", {}).get("group_standards") == "protocols"
+        case("init 建出全部文件与组内标准目录", rc == 0 and not missing and protocols_ready, f"rc={rc} 缺：{missing} protocols={protocols_ready}")
         case("init 打印注册方式", "LAB_CONFIG" in out, out[-300:])
 
         rc, out = run("lab_check.py", cwd=base)
-        case("空库体检通过", rc == 0 and "没有发现问题" in out, f"rc={rc}\n{out[-400:]}")
+        case("空库体检通过且含组内标准统计", rc == 0 and "没有发现问题" in out and "组内标准 0 份" in out, f"rc={rc}\n{out[-400:]}")
         case("配置来源显示为向上查找", "向上查找" in out, out[:300])
 
         # 配置优先级：DSH_HOME 里有另一份配置，但当前目录是实验室根 → 用实验室那份
@@ -388,7 +404,73 @@ def main() -> int:
                 )
                 detail = f"条目数={len(names)} 通知含接收方={'测试实验室' in notice}\n{out[-300:]}"
             case("分发打包：盖章到人且不含本机配置", ok, detail)
-        # ---------------- group-protocol 模块（lab-ops 的功能之一，不是独立 skill） ----------------
+        # ---------------- 第五模块「规」（组内标准 Protocol，与人·事·思·器完全并列） ----------------
+        # A. 走 lab.config.json（--config / cwd）直接新建并由 lab_check.py 统一体检
+        p5 = tmp / "pillar5"
+        shutil.copytree(base, p5)
+        rc_empty, out_empty = run_protocol("check", "--config", str(p5 / "lab.config.json"))
+        case("空组内标准目录 check 通过", rc_empty == 0 and "0 份 Protocol，0 个错误" in out_empty, out_empty)
+
+        rc_new5, out_new5 = run_protocol(
+            "new",
+            "--config", str(p5 / "lab.config.json"),
+            "--category", "通用规范",
+            "--name", "02-协议-命名与归档",
+            "--title", "命名与归档 Protocol",
+            "--date", "2026-12-26",
+        )
+        p5_md = p5 / "protocols" / "通用规范" / "02-协议-命名与归档" / "02-协议-命名与归档.md"
+        rc_chk5, out_chk5 = run("lab_check.py", "--json", cwd=p5)
+        chk5_data = json.loads(out_chk5) if rc_chk5 == 0 else {}
+        case(
+            "组内标准通过 lab.config.json 新建并接入 lab_check",
+            rc_new5 == 0
+            and p5_md.exists()
+            and "`protocols/通用规范/02-协议-命名与归档/`" in p5_md.read_text(encoding="utf-8")
+            and rc_chk5 == 0
+            and chk5_data.get("counts", {}).get("protocols") == 1,
+            f"new={rc_new5} check={rc_chk5}\n{out_new5[-300:]}\n{out_chk5[-400:]}",
+        )
+
+        # 破坏组内标准元数据 → lab_check.py 全库体检直接退出码 1 报警
+        write(p5 / "protocols" / "02-协议-坏标准" / "02-协议-坏标准.md", "# 坏标准\n\n缺元数据表\n")
+        rc_bad5, out_bad5 = run("lab_check.py", cwd=p5)
+        case(
+            "lab_check 能抓到损坏的组内标准 Protocol",
+            rc_bad5 == 1 and "组内标准「02-协议-坏标准/02-协议-坏标准.md」" in out_bad5,
+            f"rc={rc_bad5}\n{out_bad5[-400:]}",
+        )
+
+        # B. 旧版 lab.config.json 未填 group_standards 时自动兼容已有的 实验资源/组内标准，且 file 模式区分组内标准与课题协议
+        legacy = tmp / "legacy_gs"
+        shutil.copytree(base, legacy)
+        shutil.rmtree(legacy / "protocols", ignore_errors=True)
+        (legacy / "实验资源" / "组内标准").mkdir(parents=True, exist_ok=True)
+        lcfg_path = legacy / "lab.config.json"
+        ldata = json.loads(lcfg_path.read_text(encoding="utf-8"))
+        ldata["paths"].pop("group_standards", None)
+        ldata["collaboration"] = {"mode": "file"}
+        lcfg_path.write_text(json.dumps(ldata, ensure_ascii=False, indent=2), encoding="utf-8")
+        rc_lnew, _ = run_protocol(
+            "new", "--config", str(lcfg_path), "--name", "02-协议-旧目录兼容", "--title", "旧目录兼容 Protocol"
+        )
+        legacy_md = legacy / "实验资源" / "组内标准" / "02-协议-旧目录兼容" / "02-协议-旧目录兼容.md"
+        rc_g_std, out_g_std = run("lab_guard.py", "--path", str(legacy_md), "--config", str(lcfg_path))
+        rc_g_prj, out_g_prj = run(
+            "lab_guard.py", "--path", "projects/张三/痛觉敏化/02-协议-染色.md", "--config", str(lcfg_path)
+        )
+        case(
+            "旧配置自动兼容 实验资源/组内标准 且 file 模式守卫区分两类协议",
+            rc_lnew == 0
+            and legacy_md.exists()
+            and rc_g_std == 1
+            and "组内标准 Protocol" in out_g_std
+            and rc_g_prj == 0
+            and "课题内「02-协议」" in out_g_prj,
+            f"lnew={rc_lnew} g_std={rc_g_std} g_prj={rc_g_prj}\n{out_g_std}\n{out_g_prj}",
+        )
+
+        # C. 显式 --standards-dir 生命周期：新建 / 改版归档 / check / list
         std = tmp / "protocol" / "实验资源" / "组内标准"
         std.mkdir(parents=True, exist_ok=True)
         # 1. new：固定模板、目录/文件名同名、v1、loc 正确
@@ -459,6 +541,139 @@ def main() -> int:
         # 8. list 正常
         rc, out = run_protocol("list", "--standards-dir", str(std))
         case("list 正常", rc == 0 and "v2.0" in out, out)
+
+        # ---------------- 防泄露与最小运行集白名单分发 ----------------
+        # 1. desensitize：外部目录基线 + 通用路径/内网 IP/邮箱扫描
+        ext_lab = tmp / "ext_lab"
+        fake_member = "虚构" + "测员甲"
+        fake_win_path = "C:" + "\\" + "Users" + "\\" + "fakeuser" + "\\" + "secret.md"
+        fake_lan_ip = ".".join(["192", "168", "99", "42"])
+        fake_email = "leak" + "@" + "private-lab.invalid"
+        write(
+            ext_lab / "people/TEAM.md",
+            f"# 成员\n\n## 名单\n\n| 姓名 | 拼音 | 缩写 |\n| --- | --- | --- |\n| {fake_member} | Xu Gou | XG |\n",
+        )
+        dirty_skill = tmp / "dirty_skill"
+        write(
+            dirty_skill / "notes.md",
+            f"引用了 {fake_member}，路径 {fake_win_path}，内网 {fake_lan_ip}，邮箱 {fake_email}\n",
+        )
+        rc, out = run_test_tool(
+            "desensitize.py", "--skill", str(dirty_skill), "--against-dir", str(ext_lab)
+        )
+        case(
+            "desensitize 抓到外部基线词与隐私路径/IP/邮箱",
+            rc == 1
+            and fake_member in out
+            and "Windows 绝对路径" in out
+            and "内网 IP 地址" in out
+            and "邮箱" in out,
+            out[-500:],
+        )
+
+        # 2. pack_dist：按白名单同时打出 skill.zip（DSH/通用）与 google-plugin.zip（Google）
+        clean_repo = tmp / "clean_repo"
+        shutil.copytree(
+            REPO,
+            clean_repo,
+            ignore=shutil.ignore_patterns(".git", ".lab-ops-smoke", ".agents", ".agent", "dist", "__pycache__"),
+        )
+        dist_out = tmp / "dist_out"
+        rc, out = run_test_tool("pack_dist.py", "--source", str(clean_repo), "--format", "all", "--out", str(dist_out))
+        skill_zips = list(dist_out.glob("lab-ops-v*-skill.zip"))
+        plugin_zips = list(dist_out.glob("lab-ops-v*-google-plugin.zip"))
+        skill_names: list[str] = []
+        plugin_names: list[str] = []
+        if skill_zips:
+            with zipfile.ZipFile(skill_zips[0]) as zf:
+                skill_names = zf.namelist()
+        if plugin_zips:
+            with zipfile.ZipFile(plugin_zips[0]) as zf:
+                plugin_names = zf.namelist()
+        skill_clean = (
+            "lab-ops/SKILL.md" in skill_names
+            and "lab-ops/plugin.json" not in skill_names
+            and not any(
+                n.startswith(("lab-ops/tests/", "lab-ops/docs/", "lab-ops/.agents/", "lab-ops/.git/"))
+                for n in skill_names
+            )
+        )
+        plugin_clean = (
+            "lab-ops/plugin.json" in plugin_names
+            and "lab-ops/assets/logo.svg" in plugin_names
+            and "lab-ops/rules/AGENTS.md" in plugin_names
+            and "lab-ops/skills/lab-ops/SKILL.md" in plugin_names
+            and not any(
+                n.startswith(
+                    ("lab-ops/tests/", "lab-ops/docs/", "lab-ops/.agents/", "lab-ops/.git/", "lab-ops/.claude-plugin/")
+                )
+                for n in plugin_names
+            )
+        )
+        case(
+            "pack_dist 同时打出 skill 与 google-plugin 最小运行集",
+            rc == 0 and len(skill_zips) == 1 and len(plugin_zips) == 1 and skill_clean and plugin_clean,
+            f"rc={rc} skill={len(skill_zips)}({len(skill_names)}) plugin={len(plugin_zips)}({len(plugin_names)})\n{out[-500:]}",
+        )
+
+        # 3. preflight plugin-dist：白名单外文件（如草稿、本地规则）必须阻塞
+        unpacked_plugin = tmp / "unpacked_plugin"
+        if plugin_zips:
+            with zipfile.ZipFile(plugin_zips[0]) as zf:
+                zf.extractall(unpacked_plugin)
+        staged_plugin = unpacked_plugin / "lab-ops"
+        write(staged_plugin / "scratch-note.md", "# 临时笔记\n")
+        write(staged_plugin / ".agents/rules/local.md", "# 本地规则\n")
+        rc, out = run_test_tool(
+            "preflight.py", "--variant", "public", "--target", "plugin-dist", "--root", str(staged_plugin)
+        )
+        case(
+            "preflight plugin-dist 拦截白名单外文件与本地规则",
+            rc == 1 and "scratch-note.md" in out and ".agents/rules/local.md" in out,
+            out[-500:],
+        )
+
+        # 4. preflight skill-dist：非声明文件里出现未放行邮箱必须阻塞
+        unpacked_skill = tmp / "unpacked_skill"
+        if skill_zips:
+            with zipfile.ZipFile(skill_zips[0]) as zf:
+                zf.extractall(unpacked_skill)
+        staged_skill = unpacked_skill / "lab-ops"
+        guard_copy = staged_skill / "scripts/lab_guard.py"
+        if guard_copy.exists():
+            guard_copy.write_text(
+                guard_copy.read_text(encoding="utf-8") + f"\n# contact: {fake_email}\n",
+                encoding="utf-8",
+            )
+            rc, out = run_test_tool(
+                "preflight.py", "--variant", "public", "--target", "skill-dist", "--root", str(staged_skill)
+            )
+        else:
+            rc, out = 0, "guard_copy missing"
+        case(
+            "preflight skill-dist 拦截脚本中泄露的邮箱",
+            rc == 1 and "疑似私有信息泄露" in out and "scripts/lab_guard.py" in out,
+            out[-500:],
+        )
+
+        # 5. preflight plugin-dist：plugin.json 含未支持顶层字段必须阻塞
+        (staged_plugin / "scratch-note.md").unlink(missing_ok=True)
+        shutil.rmtree(staged_plugin / ".agents", ignore_errors=True)
+        pjson = staged_plugin / "plugin.json"
+        if pjson.exists():
+            pdata = json.loads(pjson.read_text(encoding="utf-8"))
+            pdata["unexpectedField"] = True
+            pjson.write_text(json.dumps(pdata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            rc, out = run_test_tool(
+                "preflight.py", "--variant", "public", "--target", "plugin-dist", "--root", str(staged_plugin)
+            )
+        else:
+            rc, out = 0, "plugin.json missing"
+        case(
+            "preflight plugin-dist 拦截 plugin.json 未知顶层字段",
+            rc == 1 and "unexpectedField" in out,
+            out[-500:],
+        )
 
     finally:
         if args.keep:

@@ -1,11 +1,12 @@
 ---
 name: lab-ops
-description: 实验室日常运转的五套记录——人员名单与毕业转档、课题与立项、灵感收件箱、仪器设备台账、组内标准 Protocol——的统一入口，含初始化、校验脚本与可分发模板。只要涉及课题组管理就先用它：新建 / 更新课题档案、立项书、实验协议、组会材料；加人、查人、算年级、毕业转档、录新生；记零散想法或把想法升格成课题；登记仪器、维护、校准、故障、预约；或要统计组内人数、课题进度、设备状态。group-protocol 模块：把刚才讨论写成 protocol 并归档、组内标准 Protocol 的生成/命名/归档/改版。触发词包括名单、学生、研一研二研三、毕业、转档、新生、脑洞、灵感、想法、仪器、设备、立项、档案、协议、protocol、组内标准。
+description: 实验室日常运转的五套记录（人 · 事 · 思 · 器 · 规）——人员名单与毕业转档、课题与立项、灵感收件箱、仪器设备台账、组内标准 Protocol——的统一入口，含初始化、校验脚本与可分发模板。只要涉及课题组管理就先用它：加人、查人、算年级、毕业转档、录新生；新建 / 更新课题档案、立项书、课题实验协议、组会材料、结题归档；记零散想法或把想法升格成课题；登记仪器、维护、校准、故障；把讨论沉淀为组内标准 Protocol 并命名、归档、改版；或全库体检统计人数、课题进度、设备到期与现行组内标准。触发词包括名单、学生、研一研二研三、毕业、转档、新生、课题、立项、档案、脑洞、灵感、想法、仪器、设备、协议、protocol、组内标准。
+license: MIT
 ---
 
 # 实验室运转（lab-ops）
 
-五套记录共用一套约定：所有数据都在一个**实验室根目录**下，每个模块几份人可读的 Markdown，脚本只读校验、绝不自动改内容。
+人 · 事 · 思 · 器 · 规五套记录共用一套约定：所有数据都在一个**实验室根目录**下，每个模块几份人可读的 Markdown，体检脚本只读校验、绝不自动改内容。
 
 数据文件是唯一事实源，脚本是体检工具。不要为了「看起来整洁」把内容搬进脚本或数据库——这些文件要能被人直接打开、直接改、进 Git、发给合作者。
 
@@ -28,14 +29,15 @@ description: 实验室日常运转的五套记录——人员名单与毕业转�
 {
   "version": 1,
   "root": ".",
-  "academic": { "duration_years": 3, "entry_month": 9, "graduation_month": 6 },
+  "academic": { "duration_years": 3, "phd_years": 4, "entry_month": 9, "graduation_month": 6 },
   "paths": {
     "team": "people/TEAM.md",
     "alumni": "people/ALUMNI.md",
+    "projects_index": "projects/INDEX.md",
+    "projects_root": "projects",
     "ideas": "ideas/IDEAS.md",
     "equipment": "equipment/EQUIPMENT.md",
-    "projects_index": "projects/INDEX.md",
-    "projects_root": "projects"
+    "group_standards": "protocols"
   }
 }
 ```
@@ -57,19 +59,18 @@ python scripts/lab_init.py --root <实验室根目录> --dry-run   # 先看要�
 
 **已有目录**（文件散在别处、或目录名不同）：不要搬家。手写一份 `lab.config.json`，把 `paths` 指到现有文件即可。接管别人的实验室时先 `--dry-run`，再逐个确认。
 
-## 模块路由
+## 模块路由（人 · 事 · 思 · 器 · 规）
 
-| 用户在做的事 | 读哪个 | 数据文件 |
-| --- | --- | --- |
-| 课题、立项、协议、实验记录、组会 | `references/projects.md` | `projects/INDEX.md` + 每课题目录 |
-| **组内标准** Protocol（把刚才讨论写成 protocol 并归档、命名、改版） | `references/group-protocol.md` | `实验资源/组内标准/` |
-| 加人、查人、年级、毕业、新生 | `references/people.md` | `people/TEAM.md`、`people/ALUMNI.md` |
-| 零散想法、灵感、要不要做成课题 | `references/ideas.md` | `ideas/IDEAS.md` |
-| 仪器、设备、维护、校准、故障、预约（周期拿不准先用 `scripts/lab_equip.py --name`） | `references/equipment.md` | `equipment/EQUIPMENT.md` |
-| 课题结题、归档、结题后索引怎么改 | `references/projects.md`（结题一节） | `scripts/lab_archive.py` |
-| 谁能改哪份文件 | `references/conventions.md`（协作模式一节） | `scripts/lab_guard.py` |
-| 挂年度 / 月度任务（毕业转档、设备校准） | `references/schedules.md` | 任务调度本身 |
-| 通用写回约定（日期、变更记录、命名） | `references/conventions.md` | 全部 |
+| 模块 | 用户在做的事 | 读哪个 | 数据文件 / 脚本 |
+| --- | --- | --- | --- |
+| **人** | 加人、查人、年级、毕业转档、新生 | `references/people.md` | `people/TEAM.md`、`people/ALUMNI.md`、`scripts/roster.py` |
+| **事** | 课题、立项、课题实验协议、实验记录、组会、结题归档 | `references/projects.md` | `projects/INDEX.md` + 每课题目录、`scripts/lab_archive.py` |
+| **思** | 零散想法、灵感、要不要升格成课题 | `references/ideas.md` | `ideas/IDEAS.md` |
+| **器** | 仪器、设备、维护、校准、故障（周期拿不准先跑 `scripts/lab_equip.py --name`） | `references/equipment.md` | `equipment/EQUIPMENT.md`、`scripts/lab_equip.py` |
+| **规** | 组内标准 Protocol（把刚才讨论写成 protocol 并归档、命名、改版、版本一览） | `references/group-protocol.md` | `protocols/`（或 `paths.group_standards`）、`scripts/lab_protocol.py` |
+| 权限 | 谁能改哪份文件 | `references/conventions.md`（协作模式一节） | `scripts/lab_guard.py` |
+| 调度 | 挂年度 / 月度任务（毕业转档、设备校准） | `references/schedules.md` | 任务调度本身 |
+| 通约 | 通用写回约定（日期、变更记录、命名） | `references/conventions.md` | 全部 |
 
 跨模块的动作（比如「这个课题立项要挂到某学生名下」）先读两个 reference，落盘时两个文件都要更新。
 
@@ -95,7 +96,7 @@ python scripts/lab_check.py --as-of 2027-07     # 复盘历史漏跑
 python scripts/lab_check.py --json              # 给别的脚本用
 ```
 
-它检查：配置文件与文件是否齐全、名单年级与毕业推算是否自洽、索引里的课题是否真有档案、日期是否过期。退出码 1 表示有活要干。**改动前跑一次**，能避免拿着过期快照推演——这类错误最难发现，因为文件看起来完全正常。
+它一次过完五套记录：配置文件与目录是否齐全、名单年级与毕业推算是否自洽、索引里的课题是否真有档案、灵感是否超期积压、设备定期动作是否到期、组内标准 Protocol 的七字段/同名目录/变更记录是否自洽。退出码 1 表示有活要干。**改动前跑一次**，能避免拿着过期快照推演——这类错误最难发现，因为文件看起来完全正常。
 
 ## 四条通例
 
@@ -120,5 +121,4 @@ python scripts/lab_check.py --json              # 给别的脚本用
 cd <任意可写目录> && python <skill>/tests/smoke.py
 ```
 
-`smoke.py` 38 条用例覆盖初始化、配置优先级、节内表格定位、设备倒挂与可疑周期、缺小节报警，
-以及 group-protocol 模块的固定模板、新建、改版归档与体检。发布前必须全绿。
+`smoke.py` 47 条用例覆盖五套记录（人 · 事 · 思 · 器 · 规）的初始化、配置优先级、节内表格定位、年级推算、结题归档、设备倒挂、组内标准新建与改版归档、写前守卫，以及脱敏扫描与最小运行集双目标（Skill / Google 插件）白名单分发校验。发布前必须全绿。

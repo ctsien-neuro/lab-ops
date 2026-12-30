@@ -64,13 +64,12 @@ python scripts/lab_equip.py --name 正置荧光显微镜
 
 ### 6. 写组内标准 Protocol
 
-讨论出一个可以复用的方法后，对 agent 说：
+讨论出一个全组通用的方法或规范后，对 agent 说：
 
 > 把刚才讨论写成 protocol 并归档
 
-agent 会按 `references/group-protocol.md` 的固定模板成文、命名，放进 `实验资源/组内标准/`；
-旧版进 `归档/`、版本号 +1。`lab.config.json` 的 `paths.group_standards` 指向组内标准目录
-（没设就按 `实验资源/组内标准` 约定推导）。详细规则：`references/group-protocol-conventions.md`。
+agent 会按 `references/group-protocol.md` 的固定模板成文、命名，放进组内标准目录（默认 `protocols/`，或在 `lab.config.json` 的 `paths.group_standards` 指定如 `实验资源/组内标准/`）；
+改版时旧版进 `归档/`、版本号 +1、变更记录追加一行。详细规则：`references/group-protocol-conventions.md`。
 
 ## 三、日常怎么跟 agent 说
 
@@ -81,7 +80,7 @@ agent 会按 `references/group-protocol.md` 的固定模板成文、命名，放
 - 「组里现在有哪几个课题」→ 列出索引里的课题与状态
 - 「加个新生，叫……」→ 按模板补一行
 - 「这台离心机什么时候该维护」→ 查台账并算到期
-- 「把刚才讨论写成 protocol 并归档」→ 按 group-protocol 模块的规则成文并归档
+- 「把刚才讨论写成 protocol 并归档」→ 按固定模板成文、命名并存入组内标准目录
 
 agent 会自己加载 `lab-ops` 技能、跑体检、按协作模式判断能不能写。
 
@@ -92,7 +91,7 @@ python scripts/lab_check.py          # 每月一次就够
 python scripts/lab_check.py --json   # 给定时任务用
 ```
 
-它会查：名单年级是否自洽、该毕业的人有没有转档、课题索引与目录是否对得上、设备有没有到期、灵感是否积压。
+它会一次查完五套记录：名单年级是否自洽、该毕业的人有没有转档、课题索引与目录是否对得上、灵感是否积压、设备有没有到期、现行组内标准 Protocol 的元数据与变更记录是否一致。
 
 **有退出码 1 就说明有事要做**，输出里逐条点名。
 
@@ -112,4 +111,4 @@ python scripts/lab_check.py --json   # 给定时任务用
 | 数字对不上 | 先看「来源」是不是另一个实验室的配置 |
 | 想改规矩 | `lab.config.json`：学制、协作模式、路径 |
 
-改完脚本要验证的话，跑 `python tests/smoke.py`（38 条，全绿才发布）。
+改完脚本要验证的话，跑 `python tests/smoke.py`（47 条，全绿才发布）。

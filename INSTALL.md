@@ -1,14 +1,30 @@
 # 安装与分发
 
-这套记录不含任何个人数据，模板是空的：复制技能目录即可分发给别的实验室。
+这套记录不含任何个人数据，模板是空的：通过白名单打包或复制技能/插件目录即可分发给别的实验室。
 
-**分发前确认包里没有你自己的 `lab.config.json` 和数据文件。**它含本机绝对路径；数据文件含学生姓名与课题。只给技能目录（SKILL.md、references、scripts、assets、tests 和两份说明），对方在自己机器上初始化。
+**分发前确认包里没有你自己的 `lab.config.json` 和数据文件。**它含本机绝对路径；数据文件含学生姓名与课题。使用 `python tests/pack_dist.py --format all --out dist` 会按最小运行集白名单分别生成两份干净的分发包（均不含 `tests/`、`docs/`、`.git/` 与本地开发文件）：
+
+- `lab-ops-v<版本>-google-plugin.zip`：Google Antigravity 插件包（含 `plugin.json`、`assets/logo.svg`、`rules/AGENTS.md`、`skills/lab-ops/` 与基础文档）
+- `lab-ops-v<版本>-skill.zip`：DeepSeek Harness 及通用 Agent Skills 独立技能包（扁平根：`SKILL.md`、`references/`、`scripts/`、`assets/` 与基础文档）
 
 读者假定会跑命令行、能看懂 JSON 配置——这是给同行 PI 用的工具，不是给学生用的界面。学生能不能直接改文件，由 `collaboration.mode` 决定（见下）。
 
-## 装到 DeepSeek Harness
+## 装到 Google Antigravity（插件或独立 Skill）
 
-把整个 `lab-ops/` 目录放进技能目录：
+**插件模式（推荐）**：把本仓库根目录（或解压 `lab-ops-v<版本>-google-plugin.zip`）放到全局或工作区插件目录：
+
+```
+~/.gemini/config/plugins/lab-ops/     # 全局插件（Windows：%USERPROFILE%\.gemini\config\plugins\lab-ops\）
+.agents/plugins/lab-ops/              # 工作区插件
+```
+
+插件自带 `plugin.json`、图标 `assets/logo.svg`、插件级守则 `rules/AGENTS.md` 以及内嵌的 `skills/lab-ops/`，可在插件面板一键启停。
+
+**单技能模式**：如果只想按单技能使用，把 `skills/lab-ops/`（或解压 `lab-ops-v<版本>-skill.zip`）放到 `~/.gemini/config/skills/lab-ops/` 或工作区 `.agents/skills/lab-ops/`。
+
+## 装到 DeepSeek Harness（DSH）
+
+当前 DSH 侧以**零依赖标准 Skill** 为主。解压 `lab-ops-v<版本>-skill.zip`（或复制本仓库里的 `skills/lab-ops/`）到 DSH 技能目录：
 
 ```
 <DSH_HOME>/skills/lab-ops/
@@ -16,12 +32,18 @@
 
 `DSH_HOME` 通常是 `~/.dsh`；桌面版可能改到别处，以进程环境变量里的实际值为准。放好后新开会话，技能列表里会出现 `lab-ops`。
 
-## 装到别的 agent 平台
+> **关于未来 DSH 原生插件（`dsh.bundle`）的预留边界**：核心 `skills/lab-ops/scripts/` 永远保持纯 Python 3.8+ 零第三方依赖、零平台 API 耦合（`preflight.py` 会强制禁止 `import dsh` / `cordis` 等调用）。未来若需上架 DSH 插件市场（`dsh plugin add` / `dsh.bundle`），将在独立适配器目录（如 `adapters/dsh/`）用薄封装复用同一套 Skill 与脚本，不污染核心代码或 Google 插件包。
 
-`SKILL.md` 的 frontmatter（`name` + `description`）是通用 Agent Skills 约定：
+## 装到 Codex（Skill 或插件）
 
-- Claude Code / Claude.ai：`~/.claude/skills/lab-ops/`
-- 其他平台：放到它的 skills 目录，保持目录名与 `name` 一致
+Codex 用户可直接从 GitHub Release（或本仓库）下载使用：
+
+- **独立 Skill 模式（推荐）**：解压 `lab-ops-v<版本>-skill.zip`（或复制 `skills/lab-ops/`）到用户级 `~/.codex/skills/lab-ops/` 或项目级 `.codex/skills/lab-ops/`。
+- **插件模式**：直接使用包含 `plugin.json` 与 `skills/lab-ops/` 的仓库根目录（或解压 `lab-ops-v<版本>-google-plugin.zip`）。
+
+## 装到其他支持 Agent Skills 的平台
+
+`skills/lab-ops/SKILL.md` 的 frontmatter（`name` + `description` + `license`）遵循通用 Agent Skills 约定：把 `skills/lab-ops/`（或解压 `lab-ops-v<版本>-skill.zip`）放到目标平台的 `skills/lab-ops/` 目录即可。社区分发聚焦 GitHub、DeepSeek Harness 与 Google 社区，不附带其他平台的专有社区插件配置。
 
 `scripts/` 只需要 Python 3.8+，无第三方依赖，可以脱离 agent 直接跑。脚本不用任何平台 API（没有 DSH、Cordis、Windows 专有调用），路径全走 `pathlib`，文件读写都显式 `utf-8`；实测换安装位置、把技能目录改名、从无关目录用相对路径调用都能跑。
 
@@ -32,16 +54,16 @@ python scripts/lab_init.py --root <实验室根目录>          # 建骨架
 python scripts/lab_init.py --root <实验室根目录> --dry-run # 先看要建什么
 ```
 
-生成的布局：
+生成的布局（五套记录齐全）：
 
 ```
 <根目录>/
 ├── lab.config.json
 ├── people/      TEAM.md（在校）  ALUMNI.md（毕业生）
+├── projects/    INDEX.md（课题索引）  _template/（新课题模板）
 ├── ideas/       IDEAS.md（灵感收件箱）
 ├── equipment/   EQUIPMENT.md（仪器台账）
-└── projects/    INDEX.md（课题索引）
-                 _template/（新课题模板）
+└── protocols/   组内标准 Protocol 目录（通过 lab_protocol.py new 按固定模板生成）
 ```
 
 已存在的文件一律跳过，可以反复跑。
@@ -68,7 +90,8 @@ python scripts/lab_init.py --root <实验室根目录> --dry-run # 先看要建�
     "ideas": "D:\\lab\\灵感.md",
     "equipment": "D:\\lab\\仪器.md",
     "projects_index": "D:\\lab\\projects\\INDEX.md",
-    "projects_root": "D:\\lab\\projects"
+    "projects_root": "D:\\lab\\projects",
+    "group_standards": "D:\\lab\\实验资源\\组内标准"
   }
 }
 ```
@@ -78,7 +101,7 @@ python scripts/lab_init.py --root <实验室根目录> --dry-run # 先看要建�
 | 值 | 规矩 |
 | --- | --- |
 | `open` | 谁都能改，改完留痕（默认） |
-| `file` | 立项书 PI 独占，档案学生维护，协议学生写 PI 审 |
+| `file` | 立项书与组内标准 PI 独占，档案学生维护，课题协议学生写 PI 审 |
 | `field` | 每节标注谁可改，靠标注执行 |
 | `pi-only` | 只有 PI 写，其他人只读 |
 
@@ -108,16 +131,27 @@ cd <任意可写目录> && python <skill>/tests/smoke.py
 
 1. 看 `CHANGELOG.md` 里这一版「加了什么列 / 改了什么词」
 2. 新列在你自己的文件里手工加上（模板里长什么样，照抄表头即可），旧数据留 `—`
-3. 跑 `lab_check.py`，确认没有新的不一致
+3. 跑 `lab_check.py --upgrade` 核对缺列，再跑 `lab_check.py` 确认没有新的不一致
 
 **不要**用新模板覆盖自己的数据文件——模板是起点，你的文件才是记录。
+
+### 从 v1.x 升级到 v2.0（Plugin-First 目录迁移说明）
+
+v2.0 将主仓库根升级为插件标准布局（`plugin.json` + `skills/lab-ops/`），不同安装方式的老用户按以下方式平滑升级：
+
+- **实验室数据目录与 `lab.config.json`**：**零改动**，直接沿用。
+- **使用 Release Zip 安装的 Skill 用户（DSH / Codex / 其他平台）**：下载新版 `lab-ops-v<版本>-skill.zip`（与 v1.x 完全相同的扁平结构）覆盖原技能目录即可；已有脚本路径与定时任务全部无需修改。
+- **以前直接 `git clone` 到 `~/.dsh/skills/lab-ops/` 并习惯 `git pull` 的老用户**：
+  - `main` 分支的 `SKILL.md` 与 `scripts/` 已移至 `skills/lab-ops/` 下，直接 `git pull` 会导致技能根找不到 `SKILL.md`、定时任务里的 `scripts/` 路径失效；
+  - 建议改用 Release 里的 `lab-ops-v<版本>-skill.zip`，或把仓库迁到独立目录后将 `skills/lab-ops/` 软链/复制到技能目录（若后续仓库提供扁平 `skill` 分支，切到该分支即可继续 `git pull`）。
+- **从旧独立 Skill 切到 Google Antigravity 插件的用户**：安装到 `~/.gemini/config/plugins/lab-ops/` 后，请删掉原先手动放进 `~/.gemini/config/skills/lab-ops/` 的旧副本，避免同名 Skill 遮蔽新版。
 
 ## 别处实验室要改什么
 
 | 位置 | 改什么 |
 | --- | --- |
 | `lab.config.json` 的 `academic` | 学制年数、入学月、毕业月（硕士 3 年 / 9 月 / 6 月是默认值） |
-| `lab.config.json` 的 `paths` | 目录名、是否用中文目录；`paths.group_standards` 可指定组内标准目录（默认 `实验资源/组内标准`） |
+| `lab.config.json` 的 `paths` | 目录名、是否用中文目录；`paths.group_standards` 指定组内标准目录（默认 `protocols`，未填该字段的旧库自动兼容已有的 `实验资源/组内标准`） |
 | 各数据文件 | 自行维护，模板只是起点 |
 | `references/*.md` | 规则通用，一般不用动；措辞可按领域调整（如把「仪器」扩成「动物房」） |
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""全库体检：配置、人员、课题索引、灵感、设备一次过一遍。只读。
+"""全库体检：配置、人员、课题索引、灵感、设备、组内标准一次过一遍。只读。
 
     python lab_check.py
     python lab_check.py --as-of 2027-07     # 复盘历史漏跑
@@ -20,6 +20,7 @@ from pathlib import Path
 
 import lab_common as common
 import lab_equip
+import lab_protocol
 
 
 def vocab_statuses(cfg: dict, key: str) -> set[str]:
@@ -202,9 +203,11 @@ def main() -> int:
     missing = [
         f"{key} → {path}"
         for key, path in cfg["paths"].items()
-        if key != "projects_root" and not path.exists()
+        if key not in ("projects_root", "group_standards") and not path.exists()
     ]
     structure_problems = [f"文件缺失：{m}" for m in missing]
+    if cfg.get("group_standards_explicit") and not cfg["paths"]["group_standards"].exists():
+        structure_problems.append(f"目录缺失：group_standards → {cfg['paths']['group_standards']}")
 
     expected_sections = {
         "team": ("名单",),
@@ -225,6 +228,7 @@ def main() -> int:
     ideas_problems, ideas = check_ideas(cfg, today)
     equip_problems, equipment = check_equipment(cfg, today)
     sanity_problems, equip_tips = lab_equip.audit(cfg, (today.year, today.month))
+    proto_problems, proto_tips, protocols = lab_protocol.audit_standards(cfg["paths"]["group_standards"])
 
     all_problems = (
         structure_problems
@@ -233,7 +237,9 @@ def main() -> int:
         + ideas_problems
         + equip_problems
         + sanity_problems
+        + proto_problems
     )
+    all_tips = equip_tips + proto_tips
 
     if args.json:
         print(
@@ -244,13 +250,14 @@ def main() -> int:
                     "root": str(cfg["root"]),
                     "as_of": f"{as_of[0]}-{as_of[1]:02d}",
                     "problems": all_problems,
-                    "tips": equip_tips,
+                    "tips": all_tips,
                     "counts": {
                         "students": len(people["rows"]),
                         "alumni": len(people["alumni"]),
                         "projects": len(projects),
                         "ideas": ideas,
                         "equipment": equipment,
+                        "protocols": len(protocols),
                     },
                 },
                 ensure_ascii=False,
@@ -266,9 +273,11 @@ def main() -> int:
     mode = cfg["collaboration"]["mode"]
     print(f"协作模式：{mode}（{common.COLLAB_MODES.get(mode, '未知')}）")
     print(f"口径：按 {as_of[0]}-{as_of[1]:02d} 重算\n")
-    print(f"在校 {len(people['rows'])} 人 · 已毕业 {len(people['alumni'])} 人 · "
-          f"课题 {len(projects)} 个 · 灵感 {ideas['total']} 条（待判 {ideas['pending']}） · "
-          f"设备 {equipment['total']} 台\n")
+    print(
+        f"在校 {len(people['rows'])} 人 · 已毕业 {len(people['alumni'])} 人 · "
+        f"课题 {len(projects)} 个 · 灵感 {ideas['total']} 条（待判 {ideas['pending']}） · "
+        f"设备 {equipment['total']} 台 · 组内标准 {len(protocols)} 份\n"
+    )
 
     if people["counts"]:
         print("年级分布：" + " · ".join(f"{k} {v}" for k, v in sorted(people["counts"].items())) + "\n")
@@ -276,9 +285,9 @@ def main() -> int:
     if equipment["in_repair"]:
         print(cfg["vocab"]["equipment"]["repair"] + "：" + "、".join(equipment["in_repair"]) + "\n")
 
-    if equip_tips:
+    if all_tips:
         print("## 仅供参考（不影响退出码）\n")
-        for tip in equip_tips:
+        for tip in all_tips:
             print(f"- {tip}")
         print()
 
