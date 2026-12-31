@@ -67,7 +67,7 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 > 2. **Pick the exact host-matched artifact** — never copy the wrong root manifest or clone `main` blindly into a `skills/` folder:
 >    - **Google Antigravity**: Plugin → Release `lab-ops-v*-google-plugin.zip` (or repo root) to `~/.gemini/config/plugins/lab-ops/`; Skill → `lab-ops-v*-skill.zip` (or `skills/lab-ops/`) to `~/.gemini/config/skills/lab-ops/`.
 >    - **OpenAI Codex**: Plugin → Release `lab-ops-v*-codex-plugin.zip` (uses `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` to `~/.codex/skills/lab-ops/`.
->    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` via UI upload or `~/.workbuddy/skills/lab-ops/`.
+>    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` extracted directly to `~/.workbuddy/skills/lab-ops/` (do not use the web/UI zip uploader, which rejects >2 nested folder levels).
 >    - **DeepSeek Harness (DSH)**: Plugin → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (or `lab-ops-v*-dsh-plugin.zip`); Skill → `git clone -b skill` or `lab-ops-v*-skill.zip` to `<DSH_HOME>/skills/lab-ops/` (**do not** clone `main` directly into `skills/`).
 > 3. **Never install both Plugin and Standalone Skill in the same host**, and prefer minimal Release zips (excluding `tests/` and `docs/`).
 
@@ -77,7 +77,7 @@ Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship 5 minimal-r
 | --- | --- | --- |
 | **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip` (native `plugin.json` + SEP-1865 `ui://` side pane & sidebar) | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
 | **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip` (`.codex-plugin/plugin.json` + `.mcp.json` using `"cwd": "."`) | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
-| **Tencent WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip` (`.codebuddy-plugin/plugin.json` + `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`) | `lab-ops-v2.1-skill.zip` → UI upload or `~/.workbuddy/skills/lab-ops/` |
+| **Tencent WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip` (`.codebuddy-plugin/plugin.json` + `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`) | `lab-ops-v2.1-skill.zip` → extract to `~/.workbuddy/skills/lab-ops/` (avoid zip uploader) |
 | **DeepSeek Harness (DSH)** | `lab-ops-v2.1-dsh-plugin.zip` or `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (Cordis Web UI sidebar) | `lab-ops-v2.1-skill.zip` or `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
 
 > **CLI-only hosts & `--serve` fallback**: on any terminal without an embedded UI panel, run `python mcp/lab_ops_mcp.py --serve --open` to launch the exact same offline read-only dashboard strictly on `127.0.0.1` (zero external network calls).

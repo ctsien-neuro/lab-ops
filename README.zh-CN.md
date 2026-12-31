@@ -67,7 +67,7 @@
 > 2. **按宿主精准取包**，严禁盲目复制根目录清单或把 `main` 整仓克隆进 `skills/`：
 >    - **Google Antigravity**：插件 → Release `lab-ops-v*-google-plugin.zip`（或仓库根目录）放到 `~/.gemini/config/plugins/lab-ops/`；Skill → `lab-ops-v*-skill.zip`（或 `skills/lab-ops/`）放到 `~/.gemini/config/skills/lab-ops/`。
 >    - **OpenAI Codex**：插件 → Release `lab-ops-v*-codex-plugin.zip`（使用 `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip` 放到 `~/.codex/skills/lab-ops/`。
->    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip`（客户端上传或 `~/.workbuddy/skills/lab-ops/`）。
+>    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip`直接解压到 `~/.workbuddy/skills/lab-ops/`（勿用网页/客户端 zip 上传器，其限制最多 2 层子目录）。
 >    - **DeepSeek Harness（DSH）**：插件 → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（或 `lab-ops-v*-dsh-plugin.zip`）；Skill → `git clone -b skill` 或 `lab-ops-v*-skill.zip` 放到 `<DSH_HOME>/skills/lab-ops/`（**不要**把 `main` 直接克隆进 `skills/`）。
 > 3. **同一宿主软件内严禁同时安装插件与独立 Skill**，并优先使用 Release 最小运行包（不含 `tests/`、`docs/`）。
 
@@ -77,7 +77,7 @@
 | --- | --- | --- |
 | **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip`（原生 `plugin.json` + SEP-1865 `ui://` 侧边栏与全页） | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
 | **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip`（`.codex-plugin/plugin.json` + 使用 `"cwd": "."` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
-| **腾讯 WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip`（`.codebuddy-plugin/plugin.json` + 使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → 客户端上传或 `~/.workbuddy/skills/lab-ops/` |
+| **腾讯 WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip`（`.codebuddy-plugin/plugin.json` + 使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → 解压到 `~/.workbuddy/skills/lab-ops/`（勿用 zip 上传器） |
 | **DeepSeek Harness（DSH）** | `lab-ops-v2.1-dsh-plugin.zip` 或 `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（Cordis 侧边栏看板） | `lab-ops-v2.1-skill.zip` 或 `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
 
 > **纯命令行宿主与 `--serve` 兜底**：在无内嵌 UI 面板的终端中，可执行 `python mcp/lab_ops_mcp.py --serve --open`，仅绑定 `127.0.0.1` 打开同一份零外网离线只读看板。

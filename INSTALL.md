@@ -9,7 +9,7 @@
 > 2. **Pick the exact host-matched artifact** — never copy the wrong root manifest or clone `main` blindly into a `skills/` folder:
 >    - **Google Antigravity**: Plugin → Release `lab-ops-v*-google-plugin.zip` (or repo root) to `~/.gemini/config/plugins/lab-ops/`; Skill → `lab-ops-v*-skill.zip` (or `skills/lab-ops/`) to `~/.gemini/config/skills/lab-ops/`.
 >    - **OpenAI Codex**: Plugin → Release `lab-ops-v*-codex-plugin.zip` (uses `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` to `~/.codex/skills/lab-ops/`.
->    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` via UI upload or `~/.workbuddy/skills/lab-ops/`.
+>    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` extracted directly to `~/.workbuddy/skills/lab-ops/` (do not use the web/UI zip uploader, which rejects >2 nested folder levels).
 >    - **DeepSeek Harness (DSH)**: Plugin → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (or `lab-ops-v*-dsh-plugin.zip`); Skill → `git clone -b skill` or `lab-ops-v*-skill.zip` to `<DSH_HOME>/skills/lab-ops/` (**do not** clone `main` directly into `skills/`).
 > 3. **Never install both Plugin and Standalone Skill in the same host**, and prefer minimal Release zips (excluding `tests/` and `docs/`).
 
@@ -80,7 +80,7 @@ Start a new session and `lab-ops` appears in the skills list. Core `scripts/` st
 ## Tencent WorkBuddy / CodeBuddy (Plugin or Standalone Skill)
 
 - **Plugin mode with offline Dashboard (recommended)**: extract `lab-ops-v<ver>-workbuddy-plugin.zip` (contains `.codebuddy-plugin/plugin.json`, `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`, `mcp/`, `assets/logo.svg`, and `skills/lab-ops/`). Webview/MCP Apps-capable hosts render the offline HTML widget directly; other modes return structured read-only Markdown (or run `python mcp/lab_ops_mcp.py --serve --open` locally).
-- **Standalone Skill mode**: import `lab-ops-v<ver>-skill.zip` via the WorkBuddy UI (**Experts · Skills · Connectors → Skills → Upload Skill**), or extract to `~/.workbuddy/skills/lab-ops/` (workspace: `.workbuddy/skills/lab-ops/`).
+- **Standalone Skill mode**: extract `lab-ops-v<ver>-skill.zip` directly to `~/.workbuddy/skills/lab-ops/` (workspace: `.workbuddy/skills/lab-ops/`). Do not use the web/UI zip uploader, which enforces a 2-level folder depth limit and rejects the nested project skeleton templates.
 
 ## Other Agent Skills Platforms
 

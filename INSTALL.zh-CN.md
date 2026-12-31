@@ -9,7 +9,7 @@
 > 2. **按宿主精准取包**，严禁盲目复制根目录清单或把 `main` 整仓克隆进 `skills/`：
 >    - **Google Antigravity**：插件 → Release `lab-ops-v*-google-plugin.zip`（或仓库根目录）放到 `~/.gemini/config/plugins/lab-ops/`；Skill → `lab-ops-v*-skill.zip`（或 `skills/lab-ops/`）放到 `~/.gemini/config/skills/lab-ops/`。
 >    - **OpenAI Codex**：插件 → Release `lab-ops-v*-codex-plugin.zip`（使用 `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip` 放到 `~/.codex/skills/lab-ops/`。
->    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip`（客户端上传或 `~/.workbuddy/skills/lab-ops/`）。
+>    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip`直接解压到 `~/.workbuddy/skills/lab-ops/`（勿用网页/客户端 zip 上传器，其限制最多 2 层子目录）。
 >    - **DeepSeek Harness（DSH）**：插件 → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（或 `lab-ops-v*-dsh-plugin.zip`）；Skill → `git clone -b skill` 或 `lab-ops-v*-skill.zip` 放到 `<DSH_HOME>/skills/lab-ops/`（**不要**把 `main` 直接克隆进 `skills/`）。
 > 3. **同一宿主软件内严禁同时安装插件与独立 Skill**，并优先使用 Release 最小运行包（不含 `tests/`、`docs/`）。
 
@@ -80,7 +80,7 @@ dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"
 ## 装到腾讯 WorkBuddy / CodeBuddy（插件或独立 Skill）
 
 - **插件模式（含离线看板，推荐）**：解压 `lab-ops-v<版本>-workbuddy-plugin.zip`（含 `.codebuddy-plugin/plugin.json`、使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`、`mcp/`、`assets/logo.svg` 与 `skills/lab-ops/`）。支持 MCP Apps / Webview 沙箱的界面可直接渲染离线看板；其他模式自动降级为结构化只读摘要，也可用 `python mcp/lab_ops_mcp.py --serve --open` 打开。
-- **独立 Skill 模式**：在 WorkBuddy 客户端 **专家·技能·连接器 → 技能 → 上传技能** 直接导入 `lab-ops-v<版本>-skill.zip`，或手动解压到 `~/.workbuddy/skills/lab-ops/`（项目级 `.workbuddy/skills/lab-ops/`）。
+- **独立 Skill 模式**：直接将 `lab-ops-v<版本>-skill.zip` 解压到 `~/.workbuddy/skills/lab-ops/`（项目级 `.workbuddy/skills/lab-ops/`）。请勿使用网页或客户端的 zip 上传器——其限制压缩包内最多 2 层文件夹，会拦截嵌套的课题骨架模板。
 
 ## 装到其他支持 Agent Skills 的平台
 
