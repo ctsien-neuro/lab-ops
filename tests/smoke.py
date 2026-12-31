@@ -1082,6 +1082,214 @@ def main() -> int:
                 f"{sb_pack.stdout}\n{sb_pref.stdout}",
             )
 
+        # ---------------- L3 Bilingual / English full lifecycle ----------------
+        en_lab = tmp / "en_lab"
+        rc_en_init, out_en_init = run("lab_init.py", "--root", str(en_lab), "--lang", "en", "--collab", "file")
+        en_cfg = str(en_lab / "lab.config.json")
+        rc_en_chk0, out_en_chk0 = run("lab_check.py", "--config", en_cfg)
+        en_cfg_json = json.loads((en_lab / "lab.config.json").read_text(encoding="utf-8")) if (en_lab / "lab.config.json").exists() else {}
+        case(
+            "English lab_init --lang en builds skeleton and passes lab_check",
+            rc_en_init == 0
+            and en_cfg_json.get("language") == "en"
+            and (en_lab / "projects" / "_template" / "00-proposal.md").exists()
+            and (en_lab / "protocols").is_dir()
+            and rc_en_chk0 == 0
+            and "No issues found." in out_en_chk0
+            and "Group Protocols 0" in out_en_chk0,
+            f"init={rc_en_init} chk={rc_en_chk0}\n{out_en_init}\n{out_en_chk0}",
+        )
+
+        # Populate English members, project, equipment due, then check/audit/guard/archive
+        write(
+            en_lab / "people" / "TEAM.md",
+            "# Lab Member Roster\n\nLast Updated: 2026-12-31\n\n## Roster\n\n"
+            "| Name | Romanized | Initials | Surname | Role | Enrolled | Program | Year (2026-12) | Expected Grad |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| Alice Carter | Alice Carter | AC | Carter | Master's | 2026-09 | — | M1 | 2029-06 |\n"
+            "| Bob Lin | Bob Lin | BL | Lin | PhD | 2025-09 | — | PhD 2 | 2029-06 |\n"
+            "\n## Change Log\n\n- 2026-12-31 Added demo members.\n",
+        )
+        run("lab_init.py", "--new-project", "alice/sleep-spindles", "--config", en_cfg)
+        write(
+            en_lab / "projects" / "INDEX.md",
+            "# Project Index\n\nLast Updated: 2026-12-31\n\n## Active Projects\n\n"
+            "| Lead | Project | Folder | Status | Summary | Last Updated |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| alice | Sleep Spindles | alice/sleep-spindles | Experiments | Closed-loop demo | 2026-12-20 |\n"
+            "\n## Completed Projects\n\n"
+            "| Lead | Project | Completed | Outputs | Folder |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| — | (None) | — | — | — |\n"
+            "\n## Change Log\n\n- 2026-12-31 Updated index.\n",
+        )
+        write(
+            en_lab / "equipment" / "EQUIPMENT.md",
+            "# Equipment Ledger\n\nLast Updated: 2026-12-31\n\n## Ledger\n\n"
+            "| ID | Name | Category | Model / Config | Location | Owner | Status | Purchased | Warranty Until | Asset ID | Next Calibration | Last Calibration | Notes |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| EQ-01 | Confocal Microscope | Imaging | Demo | Rm 101 | Alice | In Use | 2023-01 | 2026-01 | A1 | 2026-11 | 2025-11 | — |\n"
+            "\n## Change Log\n\n- 2026-12-31 Added confocal.\n",
+        )
+        rc_en_rost, out_en_rost = run("roster.py", "--config", en_cfg, "--as-of", "2026-12")
+        rc_en_chk1, out_en_chk1 = run("lab_check.py", "--config", en_cfg, "--as-of", "2026-12")
+        rc_en_eq, out_en_eq = run("lab_equip.py", "--name", "Confocal Microscope", "--lang", "en", "--base", "2026-03")
+        rc_en_g_prop, _ = run("lab_guard.py", "--config", en_cfg, "--path", "projects/alice/sleep-spindles/00-proposal.md")
+        rc_en_g_rec, _ = run("lab_guard.py", "--config", en_cfg, "--path", "projects/alice/sleep-spindles/01-record.md")
+        rc_en_g_gp, _ = run("lab_guard.py", "--config", en_cfg, "--path", "protocols/02-protocol-demo/02-protocol-demo.md")
+        rc_en_arch, out_en_arch = run(
+            "lab_archive.py", "--config", en_cfg, "--project", "alice/sleep-spindles",
+            "--date", "2026-12", "--output", "1 preprint", "--apply",
+        )
+        case(
+            "English roster/check/equip/guard/archive full workflow",
+            rc_en_rost == 0 and "M1" in out_en_rost and "PhD 2" in out_en_rost
+            and rc_en_chk1 == 1 and "Periodic actions due:" in out_en_chk1
+            and rc_en_eq == 0 and "Next Calibration" in out_en_eq and "2027-03" in out_en_eq
+            and rc_en_g_prop == 1 and rc_en_g_rec == 0 and rc_en_g_gp == 1
+            and rc_en_arch == 0 and "Archived and index updated." in out_en_arch
+            and (en_lab / "projects" / "_archive" / "alice-sleep-spindles").is_dir(),
+            f"rost={rc_en_rost} chk={rc_en_chk1} eq={rc_en_eq} g=({rc_en_g_prop},{rc_en_g_rec},{rc_en_g_gp}) arch={rc_en_arch}\n"
+            f"{out_en_rost}\n{out_en_chk1}\n{out_en_eq}\n{out_en_arch}",
+        )
+
+        # English lab_protocol lifecycle: new, revise, series new, check, list, migrate
+        rc_ep_new, _ = run_protocol(
+            "new", "--config", en_cfg, "--category", "writing",
+            "--name", "abstract", "--title", "Abstract Drafting", "--date", "2026-12-10",
+        )
+        en_proto_file = en_lab / "protocols" / "writing" / "02-protocol-abstract" / "02-protocol-abstract.md"
+        rc_ep_rev, _ = run_protocol(
+            "revise", "--config", en_cfg, str(en_proto_file),
+            "--level", "minor", "--change", "Tighten word count", "--why", "Journal limit", "--date", "2026-12-20",
+        )
+        rc_ep_ser, _ = run_protocol(
+            "series", "new", "--config", en_cfg, "--name", "writing",
+            "--title", "Paper Writing Series", "--date", "2026-12-21",
+        )
+        en_ser_doc = en_lab / "protocols" / "writing" / "00-series-writing.md"
+        rc_ep_chk, out_ep_chk = run_protocol("check", "--config", en_cfg)
+        rc_ep_list, out_ep_list = run_protocol("list", "--config", en_cfg)
+        # Legacy bullet Change Log migration in English
+        leg_en = en_lab / "protocols" / "02-protocol-legacy" / "02-protocol-legacy.md"
+        write(
+            leg_en,
+            "# Legacy Protocol\n\n**Legacy demo**\n\n"
+            "| Field | Value |\n| --- | --- |\n"
+            "| Version | v1 |\n| Date | 2026-12-15 |\n| Status | Active |\n"
+            "| Location | `protocols/02-protocol-legacy/` |\n| Scope | Demo |\n"
+            "| Example | None |\n| One-Line Standard | **Keep it clear.** |\n\n"
+            "## 1. Purpose & Scope\n\nDemo.\n\n"
+            "## 4. Standard Procedure\n\nSteps.\n\n"
+            "## 6. Quality Checklist\n\n- [ ] OK\n\n"
+            "## 7. Common Pitfalls\n\nNone.\n\n"
+            "## Change Log\n\n"
+            "- **2026-12-15** v1: Initial draft. Rationale: First version\n",
+        )
+        rc_ep_mig, out_ep_mig = run_protocol("migrate", "--config", en_cfg, str(leg_en), "--apply")
+        leg_en_text = leg_en.read_text(encoding="utf-8")
+        case(
+            "English lab_protocol new/revise/series/check/list/migrate lifecycle",
+            rc_ep_new == 0 and en_proto_file.exists()
+            and rc_ep_rev == 0 and (en_proto_file.parent / "archive" / "02-protocol-abstract-2026-12-10-v1.md").exists()
+            and rc_ep_ser == 0 and en_ser_doc.exists()
+            and rc_ep_chk == 0 and "0 error(s)." in out_ep_chk
+            and rc_ep_list == 0 and "Series: writing" in out_ep_list
+            and rc_ep_mig == 0 and "| Version | Date | Changes | Rationale |" in leg_en_text
+            and "First version" in leg_en_text,
+            f"new={rc_ep_new} rev={rc_ep_rev} ser={rc_ep_ser} chk={rc_ep_chk} mig={rc_ep_mig}\n{out_ep_chk}\n{out_ep_list}\n{out_ep_mig}",
+        )
+
+        # Legacy v1.x config without 'language' field still defaults to 'zh'
+        legacy_cfg_lab = tmp / "legacy_lang_lab"
+        shutil.copytree(base, legacy_cfg_lab)
+        lcfg_path = legacy_cfg_lab / "lab.config.json"
+        lcfg_data = json.loads(lcfg_path.read_text(encoding="utf-8"))
+        lcfg_data.pop("language", None)
+        lcfg_path.write_text(json.dumps(lcfg_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        rc_leg_chk, out_leg_chk = run("lab_check.py", "--config", str(lcfg_path))
+        case(
+            "Legacy v1.x config without language field defaults cleanly to zh",
+            rc_leg_chk == 0 and "实验室体检" in out_leg_chk and "没有发现问题" in out_leg_chk,
+            f"rc={rc_leg_chk}\n{out_leg_chk}",
+        )
+
+        # ---------------- L1 Bilingual MCP Dashboard ----------------
+        bi_en_rpc = [
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {"name": "open_dashboard", "arguments": {"config_path": str(en_lab)}},
+            })
+        ]
+        bi_en_proc = subprocess.run(
+            [PY, str(mcp_script)],
+            input="\n".join(bi_en_rpc) + "\n",
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        bi_en_resp = json.loads((bi_en_proc.stdout or "{}").splitlines()[0]) if (bi_en_proc.stdout or "").strip() else {}
+        bi_en_res = bi_en_resp.get("result", {})
+        bi_en_sc = bi_en_res.get("structuredContent", {})
+        bi_en_md = (bi_en_res.get("content") or [{}])[0].get("text", "")
+        case(
+            "MCP open_dashboard follows English lab language cleanly",
+            bi_en_proc.returncode == 0
+            and bi_en_sc.get("ui_lang") == "en"
+            and bi_en_sc.get("meta", {}).get("language") == "en"
+            and "Lab Ops Read-Only Snapshot" in bi_en_md
+            and "Five Record Books" in bi_en_md
+            and "Periodic actions due:" in bi_en_md
+            and bi_en_sc.get("counts", {}).get("protocol_series") == 1,
+            f"ui_lang={bi_en_sc.get('ui_lang')}\n{bi_en_md[:500]}",
+        )
+
+        # Cross-language override via refresh_dashboard(lang=...)
+        bi_ovr_rpc = [
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {"name": "refresh_dashboard", "arguments": {"config_path": str(en_lab), "lang": "zh"}},
+            }),
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": {"name": "refresh_dashboard", "arguments": {"config_path": str(base), "lang": "en"}},
+            }),
+        ]
+        bi_ovr_proc = subprocess.run(
+            [PY, str(mcp_script)],
+            input="\n".join(bi_ovr_rpc) + "\n",
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        ovr_lines = [json.loads(line) for line in (bi_ovr_proc.stdout or "").splitlines() if line.strip()]
+        zh_ovr = ovr_lines[0].get("result", {}) if len(ovr_lines) > 0 else {}
+        en_ovr = ovr_lines[1].get("result", {}) if len(ovr_lines) > 1 else {}
+        zh_ovr_md = (zh_ovr.get("content") or [{}])[0].get("text", "")
+        en_ovr_md = (en_ovr.get("content") or [{}])[0].get("text", "")
+        case(
+            "MCP refresh_dashboard honors explicit lang override (en->zh and zh->en)",
+            bi_ovr_proc.returncode == 0
+            and zh_ovr.get("structuredContent", {}).get("ui_lang") == "zh"
+            and "实验室只读快照" in zh_ovr_md
+            and en_ovr.get("structuredContent", {}).get("ui_lang") == "en"
+            and "Lab Ops Read-Only Snapshot" in en_ovr_md,
+            f"zh_lang={zh_ovr.get('structuredContent', {}).get('ui_lang')} en_lang={en_ovr.get('structuredContent', {}).get('ui_lang')}\n"
+            f"{zh_ovr_md[:200]}\n---\n{en_ovr_md[:200]}",
+        )
+
     finally:
         if args.keep:
             print(f"\n保留测试产物：{tmp}")

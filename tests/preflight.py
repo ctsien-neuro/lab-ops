@@ -66,6 +66,15 @@ SKILL_CORE_FILES = [
     "references/group-protocol.md",
     "references/group-protocol-conventions.md",
     "references/group-protocol-authoring.md",
+    "references/en/conventions.md",
+    "references/en/equipment.md",
+    "references/en/ideas.md",
+    "references/en/people.md",
+    "references/en/projects.md",
+    "references/en/schedules.md",
+    "references/en/group-protocol.md",
+    "references/en/group-protocol-conventions.md",
+    "references/en/group-protocol-authoring.md",
     "scripts/lab_common.py",
     "scripts/lab_check.py",
     "scripts/lab_init.py",
@@ -86,6 +95,17 @@ SKILL_CORE_FILES = [
     "assets/templates/projects/_template/02-协议-模板.md",
     "assets/templates/group-protocol.md",
     "assets/templates/group-protocol-series.md",
+    "assets/templates/en/TEAM.md",
+    "assets/templates/en/ALUMNI.md",
+    "assets/templates/en/IDEAS.md",
+    "assets/templates/en/EQUIPMENT.md",
+    "assets/templates/en/EQUIPMENT-example.md",
+    "assets/templates/en/PROJECT_INDEX.md",
+    "assets/templates/en/projects/_template/00-proposal.md",
+    "assets/templates/en/projects/_template/01-record.md",
+    "assets/templates/en/projects/_template/02-protocol-template.md",
+    "assets/templates/en/group-protocol.md",
+    "assets/templates/en/group-protocol-series.md",
 ]
 
 # 插件包与独立 Skill 包共用的顶层文档与开源许可
@@ -93,8 +113,11 @@ SHARED_DOCS = [
     "README.md",
     "README.zh-CN.md",
     "QUICKSTART.md",
+    "QUICKSTART.zh-CN.md",
     "INSTALL.md",
+    "INSTALL.zh-CN.md",
     "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
     "LICENSE",
     "CITATION.cff",
 ]
@@ -152,8 +175,10 @@ REPO_ONLY_ALLOWED = {
     "docs/showcase/codex/zh/04-idea-inbox.png",
     "docs/showcase/codex/zh/05-equipment-due.png",
     "docs/showcase/codex/zh/06-group-protocol.png",
-    "docs/showcase/dashboard/01-overview.png",
-    "docs/showcase/dashboard/02-protocol-series.png",
+    "docs/showcase/dashboard/zh/01-overview.png",
+    "docs/showcase/dashboard/zh/02-protocol-series.png",
+    "docs/showcase/dashboard/en/01-overview.png",
+    "docs/showcase/dashboard/en/02-protocol-series.png",
 }
 
 # 仅在 repo 模式下允许以“未被 git 跟踪”状态存在的本机开发目录；dist 模式下严禁出现
@@ -451,7 +476,17 @@ def run_preflight(
         r"(references/[\w\u4e00-\u9fa5.-]+|scripts/[\w\u4e00-\u9fa5-]+\.py"
         r"|tests/[\w\u4e00-\u9fa5-]+\.py|assets/[\w\u4e00-\u9fa5/._-]+)"
     )
-    doc_paths = [root / name for name in ("README.md", "README.zh-CN.md", "QUICKSTART.md", "INSTALL.md")]
+    doc_paths = [
+        root / name
+        for name in (
+            "README.md",
+            "README.zh-CN.md",
+            "QUICKSTART.md",
+            "QUICKSTART.zh-CN.md",
+            "INSTALL.md",
+            "INSTALL.zh-CN.md",
+        )
+    ]
     doc_paths.append(skill_root / "SKILL.md")
     seen_docs: set[Path] = set()
     for path in doc_paths:

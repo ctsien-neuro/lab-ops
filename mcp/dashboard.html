@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -245,18 +245,9 @@
     background: var(--accent-soft);
     color: var(--accent);
   }
-  .tab-count-danger {
-    background: var(--danger-bg);
-    color: var(--danger);
-  }
-  .tab-count-warn {
-    background: var(--warn-bg);
-    color: var(--warn);
-  }
-  .tab-count-ok {
-    background: var(--ok-bg);
-    color: var(--ok);
-  }
+  .tab-count-danger { background: var(--danger-bg); color: var(--danger); }
+  .tab-count-warn { background: var(--warn-bg); color: var(--warn); }
+  .tab-count-ok { background: var(--ok-bg); color: var(--ok); }
 
   .kpi-grid {
     display: grid;
@@ -315,18 +306,8 @@
   }
   .problem-item { border-left: 3px solid var(--danger); }
   .tip-item { border-left: 3px solid var(--warn); }
-  .item-body {
-    min-width: 0;
-    flex: 1;
-    word-break: break-word;
-  }
-  .item-actions {
-    display: flex;
-    gap: 4px;
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    align-items: center;
-  }
+  .item-body { min-width: 0; flex: 1; word-break: break-word; }
+  .item-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; align-items: center; }
   .warn-box {
     margin-top: 8px;
     padding: 8px 10px;
@@ -347,12 +328,7 @@
     margin-top: 4px;
     padding-top: 6px;
   }
-  .series-chips {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
+  .series-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   .chip {
     border: 1px solid var(--border-primary);
     background: var(--bg-secondary);
@@ -374,12 +350,7 @@
     color: var(--accent);
     font-weight: 600;
   }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    display: inline-block;
-  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
   .dot-warn { background: var(--warn); }
   .dot-danger { background: var(--danger); }
   .series-group {
@@ -425,12 +396,8 @@
   }
   .series-notice-warn { background: var(--warn-bg); }
   .series-notice-danger { background: var(--danger-bg); }
-  .series-body {
-    padding: 10px 12px 2px;
-  }
-  .series-body .card {
-    background: var(--bg-secondary);
-  }
+  .series-body { padding: 10px 12px 2px; }
+  .series-body .card { background: var(--bg-secondary); }
   .seq-pill {
     display: inline-flex;
     align-items: center;
@@ -443,22 +410,13 @@
     font-size: 11px;
     font-weight: 700;
   }
-  .cell-meta-sm {
-    display: none;
-    font-size: 11px;
-    color: var(--text-tertiary);
-    margin-top: 2px;
-  }
+  .cell-meta-sm { display: none; font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
   .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--border-primary);
     border-radius: var(--radius);
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   th, td {
     text-align: left;
     padding: 7px 9px;
@@ -474,7 +432,6 @@
   }
   tr:last-child td { border-bottom: none; }
   tr:hover td { background: var(--bg-secondary); }
-
   .empty {
     padding: 22px 14px;
     text-align: center;
@@ -506,7 +463,7 @@
     border-radius: 4px;
   }
 
-  /* 侧边栏窄屏适配（aux_pane） */
+  /* Responsive narrow side-pane (aux_pane) */
   @media (max-width: 680px) {
     .app { padding: 10px 10px 20px; }
     .subtitle { max-width: 100%; white-space: normal; }
@@ -524,7 +481,7 @@
 </head>
 <body>
 <div class="app" id="app">
-  <div class="empty">正在连接 Lab Ops 只读看板…</div>
+  <div class="empty">Connecting to Lab Ops read-only dashboard…</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -533,6 +490,7 @@
   "use strict";
 
   const PROTOCOL_VERSION = "2026-01-26";
+  const LANG_STORAGE_KEY = "labops_lang_pref";
   let nextRpcId = 1;
   const pending = new Map();
 
@@ -541,14 +499,14 @@
   let snapshot = null;
   let activeTab = "overview";
   let drawerOpen = false;
-  let tipsCollapsed = null; // null = auto (collapse only when blocking problems exist)
+  let tipsCollapsed = null;
   const collapsedSeries = {};
   const collapsedProtoWarn = {};
   let currentConfigPath = "";
   let currentAsOf = "";
   let gotInitialData = false;
+  let langPref = loadLangPref(); // "auto" | "en" | "zh"
 
-  // Per-tab filter states
   const filters = {
     peopleSearch: "",
     peopleRole: "all",
@@ -562,6 +520,390 @@
     protoSeries: "all",
     protoView: "series"
   };
+
+  function loadLangPref() {
+    try {
+      const v = localStorage.getItem(LANG_STORAGE_KEY);
+      if (v === "en" || v === "zh" || v === "auto") return v;
+    } catch (_e) {}
+    return "auto";
+  }
+
+  function saveLangPref(val) {
+    langPref = (val === "en" || val === "zh") ? val : "auto";
+    try { localStorage.setItem(LANG_STORAGE_KEY, langPref); } catch (_e) {}
+  }
+
+  function uiLang() {
+    if (langPref === "en" || langPref === "zh") return langPref;
+    if (snapshot && (snapshot.ui_lang === "en" || snapshot.ui_lang === "zh")) return snapshot.ui_lang;
+    if (snapshot && snapshot.meta && (snapshot.meta.language === "en" || snapshot.meta.language === "zh")) return snapshot.meta.language;
+    const nav = (navigator.language || "").toLowerCase();
+    return nav.startsWith("zh") ? "zh" : "en";
+  }
+
+  const I18N = {
+    zh: {
+      appTitle: "Lab Ops 实验室看板",
+      readOnly: "只读",
+      readOnlyOffline: "只读投影 · 零联网",
+      unconfSub: "人 · 事 · 思 · 器 · 规 五套纯 Markdown 记录",
+      unconfTitle: "当前目录未定位到 lab.config.json",
+      searchOrder: "查找顺序：",
+      unconfPlaceholder: "输入已有实验室根目录或 lab.config.json（如 D:\\lab 或 /path/to/lab）",
+      loadDir: "读取目录",
+      initLab: "初始化实验室",
+      initPrompt: "请帮我使用 lab-ops 初始化一个新的实验室记录目录（先询问我希望放在哪个路径及协作模式）。",
+      rootLabel: "根目录：",
+      asOfLabel: "口径",
+      ayLabel: "学年",
+      collabLabel: "协作:",
+      drawerBtn: "目录 / 口径",
+      refreshBtn: "刷新",
+      cfgPlaceholder: "切换实验室目录或 lab.config.json（留空按默认查找）",
+      asOfPlaceholder: "口径 YYYY-MM",
+      langAuto: "语言：跟随实验室",
+      langEn: "English",
+      langZh: "中文",
+      applyBtn: "应用并重算",
+      allConsistent: "五套自洽",
+      noBlockers: "无阻塞项",
+      nPending: (n) => `${n} 项待处理`,
+      noBlockersTips: (n) => `无阻塞 · ${n} 项提示`,
+      ovOk: "OK",
+      ovTodo: (n) => `${n} 待办`,
+      ovTips: (n) => `${n} 提示`,
+      focusTipsTitle: "点击跳到总览并展开提示",
+      tabs: {
+        overview: "体检总览",
+        people: "人 · 成员",
+        projects: "事 · 课题",
+        ideas: "思 · 灵感",
+        equipment: "器 · 设备",
+        protocols: "规 · 组内标准"
+      },
+      modules: {
+        people: "人 · 成员",
+        projects: "事 · 课题",
+        ideas: "思 · 灵感",
+        equipment: "器 · 设备",
+        protocols: "规 · 标准",
+        structure: "结构"
+      },
+      kpi: {
+        people: "人 · 成员名单",
+        peopleSub: (n) => `已毕业 ${n} 人`,
+        projects: "事 · 在研课题",
+        projectsSub: (n) => `已结题 ${n} 个`,
+        ideas: "思 · 灵感收件箱",
+        ideasSub: (tot, st) => `待判 / 共 ${tot} 条（超期 ${st}）`,
+        equipment: "器 · 仪器台账",
+        equipmentSub: (due, rep) => `到期 ${due} · 维修 ${rep}`,
+        protocols: "规 · 组内标准",
+        protocolsSeries: (s, ind) => `${s} 个系列 · ${ind} 份独立`,
+        protocolsActive: "现行版 Protocol"
+      },
+      overviewAllOk: "人 · 事 · 思 · 器 · 规 五套记录全部自洽。",
+      overviewNoBlockWithTips: "五套记录无阻塞错误；下方有可选提示项可按需处理。",
+      actionNeededTitle: (n) => `体检待处理项（${n}）`,
+      readOnlyHint: "点击操作仅回填指令到对话，经 lab_guard 与您确认后才落盘",
+      notesTitle: (n) => `仅供参考（不影响退出码 · ${n} 项）`,
+      expandTips: (n) => `展开 ${n} 项提示`,
+      collapseTips: "收起提示",
+      whereLabel: "指向：",
+      howLabel: "操作：",
+      noteLabel: "提示：",
+      errorLabel: "错误：",
+      askPrefix: (l) => `让助手：${l}`,
+      askDefault: "让助手处理",
+      attachPrefix: (l) => `附加到对话：${l}`,
+      attachDefault: "附加到对话",
+      copyBtn: "复制指令",
+      copyForAssistant: "复制给助手的指令",
+      openSource: "打开源文件",
+      sourceShort: "源文件",
+      recordShort: "档案",
+      seriesDocShort: "系列说明",
+      resetFilters: "重置筛选",
+      peopleSearch: "搜索姓名 / 缩写 / 年级…",
+      allRoles: "全部身份",
+      collisionBadge: "姓氏撞名提醒",
+      collisionPrefix: "指代时需确认对象：",
+      activeMembers: (a, b) => `在校成员（${a} / ${b}）`,
+      noMatchMembers: "没有匹配的在校成员",
+      alumniTitle: (n) => `毕业生名录（${n}）`,
+      noAlumni: "暂无毕业生记录",
+      thName: "姓名", thRole: "身份", thAbbr: "缩写", thEnroll: "入学",
+      thStoredYr: "表内年级", thCompYr: "重算年级", thExpGrad: "预计毕业",
+      thStatus: "状态", thAction: "操作", thGradDate: "毕业年月", thDest: "毕业去向",
+      thProjPaper: "课题 / 论文",
+      stOverdue: "已超毕业期", stMismatch: "年级待同步", stDueSoon: "6个月内毕业", stOk: "正常",
+      tbd: "待补", yearsSuffix: (y) => `（${y}年）`, enrollShort: "入学",
+      projSearch: "搜索负责人 / 课题名 / 摘要…",
+      allStatuses: "全部状态",
+      activeProjects: (a, b) => `在研课题（${a} / ${b}）`,
+      noMatchProjects: "没有匹配的在研课题",
+      completedTitle: (n) => `已结题归档（${n}）`,
+      noCompleted: "暂无已结题课题",
+      thLead: "负责人", thProject: "课题名", thSummary: "一句话摘要", thUpdated: "最后更新",
+      thHealth: "健康度", thClosedDate: "结题时间", thOutputs: "产出", thArchDir: "归档目录",
+      hMissingDir: "缺目录", hMissingRec: "缺档案", hStale: (d) => `${d}天未更`,
+      updatedShort: "更新",
+      ideaSearch: "搜索想法 / 提出人 / 来源…",
+      allIdeas: (n) => `全部灵感（${n}）`,
+      pendingOnly: (n) => `仅待判（${n}）`,
+      staleIdeasOnly: (n) => `待判超 90 天（${n}）`,
+      noMatchIdeas: "没有匹配的灵感记录",
+      thDate: "日期", thAuthor: "提出人", thIdea: "想法", thSource: "触发来源",
+      daysSuffix: (d) => `${d}天`,
+      evalIdeaLabel: "评估灵感",
+      equipSearch: "搜索编号 / 设备名称 / 位置 / 负责人…",
+      allEquip: (n) => `全部设备（${n}）`,
+      dueEquip: (n) => `定期动作到期（${n}）`,
+      repairEquip: (n) => `维修中（${n}）`,
+      noMatchEquip: "没有匹配的设备记录",
+      thId: "编号", thEquipModel: "名称 / 型号", thCategory: "类别",
+      thLocOwner: "位置 · 负责人", thNextAction: "下次定期动作",
+      protoSearch: "搜索系列 / 标题 / 适用范围 / 一句话标准…",
+      flatView: "平铺视图",
+      seriesView: "系列分组视图",
+      newSeries: "新建系列",
+      newProtocol: "新建标准",
+      allLabel: (n) => `全部 (${n})`,
+      standaloneLabel: (n) => `独立标准 (${n})`,
+      protoDirHint: (d) => `目录：${d} · 排序优先级：系列说明目录表 > 文件内序号 > 编号前缀`,
+      protoEmpty: "当前没有现行组内标准 Protocol（在对话中说「把刚才讨论写成 protocol 并归档」即可按固定模板创建）",
+      noMatchProto: "没有匹配的组内标准",
+      nErrors: (n) => `${n} 个错误`,
+      nImprove: (n, exp) => `通过 · ${n} 项可完善 ${exp ? "▾" : "▸"}`,
+      warnToggleTitle: "点击展开或收起提示位置与操作指引",
+      globalHint: "全页模式无绑定对话：点「复制给助手的指令」后粘贴到任意聊天框，助手会先预览并经你确认后再修改。",
+      scopeLabel: "适用范围：",
+      oneLineLabel: "一句话标准：",
+      reviseLabel: "改版",
+      nCount: (n) => `${n} 份`,
+      docTag: (v) => `说明 ${v}`,
+      noSeriesDoc: "未建系列说明",
+      seriesAttention: (n) => `需关注 · ${n} 提示`,
+      seriesAdd: "本系列新建",
+      seriesGenDoc: "生成说明",
+      seriesSyncDoc: "同步说明",
+      seriesFixRef: "修正引用",
+      seriesNoMatch: "本系列暂无匹配的 Protocol",
+      toastSent: "已发送到对话区",
+      toastAttached: "已附加到下一条对话上下文",
+      toastCopied: "已复制指令，可粘贴到对话区执行",
+      toastRefreshed: "已从本地 Markdown 重新读取",
+      toastRefreshFail: "刷新失败：当前宿主未开放 serverTools",
+      offlineFallback: "Lab Ops 只读看板（离线 MCP App）：请在支持 MCP Apps 的宿主面板（如 Google Antigravity 侧边栏 / 全页 Lab Ops）中打开。"
+    },
+    en: {
+      appTitle: "Lab Ops Dashboard",
+      readOnly: "Read-only",
+      readOnlyOffline: "Read-only · Offline",
+      unconfSub: "Five plain-Markdown record books: People · Projects · Ideas · Equipment · Protocols",
+      unconfTitle: "lab.config.json not found",
+      searchOrder: "Search order: ",
+      unconfPlaceholder: "Enter lab root directory or lab.config.json (e.g. ~/lab)",
+      loadDir: "Load Directory",
+      initLab: "Initialize Lab",
+      initPrompt: "Use lab-ops to initialize a new lab record directory (ask me for the path and collaboration mode first; use --lang en).",
+      rootLabel: "Root: ",
+      asOfLabel: "As of",
+      ayLabel: "AY",
+      collabLabel: "Mode:",
+      drawerBtn: "Scope / Settings",
+      refreshBtn: "Refresh",
+      cfgPlaceholder: "Switch lab directory or lab.config.json (blank = auto search)",
+      asOfPlaceholder: "As of YYYY-MM",
+      langAuto: "Language: Follow lab",
+      langEn: "English",
+      langZh: "中文",
+      applyBtn: "Apply",
+      allConsistent: "All clean",
+      noBlockers: "No blockers",
+      nPending: (n) => `${n} issue${n === 1 ? "" : "s"}`,
+      noBlockersTips: (n) => `Clean · ${n} note${n === 1 ? "" : "s"}`,
+      ovOk: "OK",
+      ovTodo: (n) => `${n} todo`,
+      ovTips: (n) => `${n} note${n === 1 ? "" : "s"}`,
+      focusTipsTitle: "Jump to Overview and expand notes",
+      tabs: {
+        overview: "Overview",
+        people: "People",
+        projects: "Projects",
+        ideas: "Ideas",
+        equipment: "Equipment",
+        protocols: "Protocols"
+      },
+      modules: {
+        people: "People",
+        projects: "Projects",
+        ideas: "Ideas",
+        equipment: "Equipment",
+        protocols: "Protocols",
+        structure: "Structure"
+      },
+      kpi: {
+        people: "People",
+        peopleSub: (n) => `${n} alumni`,
+        projects: "Active Projects",
+        projectsSub: (n) => `${n} completed`,
+        ideas: "Idea Inbox",
+        ideasSub: (tot, st) => `Pending / ${tot} total (${st} stale)`,
+        equipment: "Equipment",
+        equipmentSub: (due, rep) => `${due} due · ${rep} in repair`,
+        protocols: "Group Protocols",
+        protocolsSeries: (s, ind) => `${s} series · ${ind} standalone`,
+        protocolsActive: "Active Protocols"
+      },
+      overviewAllOk: "All five record books are consistent with zero issues.",
+      overviewNoBlockWithTips: "No blocking errors across the five record books. Optional notes appear below.",
+      actionNeededTitle: (n) => `Action Needed (${n})`,
+      readOnlyHint: "Actions only send prompts to chat — edits run via lab_guard after your approval",
+      notesTitle: (n) => `Notes (non-blocking · ${n})`,
+      expandTips: (n) => `Show ${n} note${n === 1 ? "" : "s"}`,
+      collapseTips: "Hide notes",
+      whereLabel: "Where: ",
+      howLabel: "How: ",
+      noteLabel: "Note: ",
+      errorLabel: "Error: ",
+      askPrefix: (l) => `Ask: ${l}`,
+      askDefault: "Ask Assistant",
+      attachPrefix: (l) => `Attach: ${l}`,
+      attachDefault: "Attach to Chat",
+      copyBtn: "Copy",
+      copyForAssistant: "Copy Prompt",
+      openSource: "Open Source",
+      sourceShort: "Source",
+      recordShort: "Record",
+      seriesDocShort: "Series Guide",
+      resetFilters: "Reset Filters",
+      peopleSearch: "Search name / initials / year…",
+      allRoles: "All roles",
+      collisionBadge: "Surname collision",
+      collisionPrefix: "Clarify before acting: ",
+      activeMembers: (a, b) => `Active Members (${a} / ${b})`,
+      noMatchMembers: "No matching active members",
+      alumniTitle: (n) => `Alumni (${n})`,
+      noAlumni: "No alumni records yet",
+      thName: "Name", thRole: "Role", thAbbr: "Initials", thEnroll: "Enrolled",
+      thStoredYr: "Stored", thCompYr: "Computed", thExpGrad: "Expected Grad",
+      thStatus: "Status", thAction: "Actions", thGradDate: "Graduated", thDest: "Destination",
+      thProjPaper: "Project / Papers",
+      stOverdue: "Past due", stMismatch: "Year drift", stDueSoon: "Due <= 6 mo", stOk: "OK",
+      tbd: "TBD", yearsSuffix: (y) => ` (${y}y)`, enrollShort: "Enrolled",
+      projSearch: "Search lead / project / summary…",
+      allStatuses: "All statuses",
+      activeProjects: (a, b) => `Active Projects (${a} / ${b})`,
+      noMatchProjects: "No matching active projects",
+      completedTitle: (n) => `Completed Archive (${n})`,
+      noCompleted: "No completed projects yet",
+      thLead: "Lead", thProject: "Project", thSummary: "Summary", thUpdated: "Updated",
+      thHealth: "Health", thClosedDate: "Completed", thOutputs: "Outputs", thArchDir: "Archive Folder",
+      hMissingDir: "Missing dir", hMissingRec: "Missing record", hStale: (d) => `${d}d stale`,
+      updatedShort: "Updated",
+      ideaSearch: "Search idea / author / source…",
+      allIdeas: (n) => `All ideas (${n})`,
+      pendingOnly: (n) => `Pending only (${n})`,
+      staleIdeasOnly: (n) => `Pending > 90 days (${n})`,
+      noMatchIdeas: "No matching ideas",
+      thDate: "Date", thAuthor: "Author", thIdea: "Idea", thSource: "Source",
+      daysSuffix: (d) => `${d}d`,
+      evalIdeaLabel: "Evaluate",
+      equipSearch: "Search ID / name / location / owner…",
+      allEquip: (n) => `All equipment (${n})`,
+      dueEquip: (n) => `Due soon (${n})`,
+      repairEquip: (n) => `In repair (${n})`,
+      noMatchEquip: "No matching equipment",
+      thId: "ID", thEquipModel: "Name / Model", thCategory: "Category",
+      thLocOwner: "Location · Owner", thNextAction: "Next Action",
+      protoSearch: "Search series / title / scope / standard…",
+      flatView: "Flat View",
+      seriesView: "Series View",
+      newSeries: "New Series",
+      newProtocol: "New Protocol",
+      allLabel: (n) => `All (${n})`,
+      standaloneLabel: (n) => `Standalone (${n})`,
+      protoDirHint: (d) => `Dir: ${d} · Order: series table > metadata Order > filename prefix`,
+      protoEmpty: "No active Group Protocols yet. Ask your assistant to turn a discussion into a versioned Protocol.",
+      noMatchProto: "No matching Group Protocols",
+      nErrors: (n) => `${n} error${n === 1 ? "" : "s"}`,
+      nImprove: (n, exp) => `OK · ${n} note${n === 1 ? "" : "s"} ${exp ? "▾" : "▸"}`,
+      warnToggleTitle: "Expand or collapse note details and actions",
+      globalHint: "Global view has no bound chat — click Copy Prompt and paste it into any chat thread.",
+      scopeLabel: "Scope: ",
+      oneLineLabel: "Standard: ",
+      reviseLabel: "Revise",
+      nCount: (n) => `${n}`,
+      docTag: (v) => `Guide ${v}`,
+      noSeriesDoc: "No series guide",
+      seriesAttention: (n) => `${n} note${n === 1 ? "" : "s"}`,
+      seriesAdd: "Add in Series",
+      seriesGenDoc: "Create Guide",
+      seriesSyncDoc: "Sync Guide",
+      seriesFixRef: "Fix Ref",
+      seriesNoMatch: "No matching Protocols in this series",
+      toastSent: "Sent prompt to chat",
+      toastAttached: "Attached to next chat context",
+      toastCopied: "Copied prompt — paste in chat",
+      toastRefreshed: "Reloaded from local Markdown",
+      toastRefreshFail: "Refresh failed: host does not expose serverTools",
+      offlineFallback: "Lab Ops Read-Only Dashboard (offline MCP App). Open inside an MCP Apps host panel (e.g. Google Antigravity)."
+    }
+  };
+
+  function tr() {
+    return I18N[uiLang()] || I18N.en;
+  }
+
+  function logoSvgHtml() {
+    return `<svg width="32" height="32" viewBox="0 0 512 512" role="img" aria-label="lab-ops">
+      <defs>
+        <linearGradient id="bgmark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#122a32"/><stop offset="1" stop-color="#0d2027"/>
+        </linearGradient>
+        <radialGradient id="glowAmark" cx="0.84" cy="0.08" r="0.62">
+          <stop offset="0" stop-color="#d5ae70" stop-opacity=".30"/><stop offset="1" stop-color="#d5ae70" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="glowBmark" cx="0.98" cy="1.03" r="0.55">
+          <stop offset="0" stop-color="#c97548" stop-opacity=".26"/><stop offset="1" stop-color="#c97548" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="goldSpinemark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f0cf9a"/><stop offset="1" stop-color="#c99559"/>
+        </linearGradient>
+        <linearGradient id="shelfmark" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#d5ae70" stop-opacity=".45"/><stop offset=".5" stop-color="#d5ae70"/><stop offset="1" stop-color="#d5ae70" stop-opacity=".45"/>
+        </linearGradient>
+        <radialGradient id="grainmark" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#f2e8d2" stop-opacity=".85"/><stop offset="1" stop-color="#f2e8d2" stop-opacity="0"/>
+        </radialGradient>
+        <pattern id="dotsmark" patternUnits="userSpaceOnUse" width="26" height="26">
+          <circle cx="2" cy="2" r="1.5" fill="url(#grainmark)" opacity=".15"/>
+        </pattern>
+      </defs>
+      <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgmark)"/>
+      <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#dotsmark)"/>
+      <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowAmark)"/>
+      <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowBmark)"/>
+      <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" stroke="#f6f0e2" stroke-opacity=".09" stroke-width="3"/>
+      <rect x="75.0" y="386" width="332.0" height="8" rx="4" fill="url(#shelfmark)"/>
+      <path d="M101.0 366.0 V201.0 A13 13 0 0 1 114.0 188.0 H134.0 A13 13 0 0 1 147.0 201.0 V366.0 Z" fill="#f6f0e2"/>
+      <rect x="113.0" y="211.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
+      <path d="M167.0 366.0 V167.0 A13 13 0 0 1 180.0 154.0 H200.0 A13 13 0 0 1 213.0 167.0 V366.0 Z" fill="#f6f0e2"/>
+      <rect x="179.0" y="177.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
+      <path d="M233.0 366.0 V135.0 A13 13 0 0 1 246.0 122.0 H266.0 A13 13 0 0 1 279.0 135.0 V366.0 Z" fill="url(#goldSpinemark)"/>
+      <rect x="245.0" y="145.0" width="22" height="5" rx="2.5" fill="#122a32" opacity=".50"/>
+      <path d="M299.0 366.0 V183.0 A13 13 0 0 1 312.0 170.0 H332.0 A13 13 0 0 1 345.0 183.0 V366.0 Z" fill="#f6f0e2"/>
+      <rect x="311.0" y="193.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
+      <path d="M365.0 366.0 V219.0 A13 13 0 0 1 378.0 206.0 H398.0 A13 13 0 0 1 411.0 219.0 V366.0 Z" fill="#f6f0e2"/>
+      <rect x="377.0" y="229.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
+      <path d="M246.0 114.0 Q246.0 110.0 250.0 110.0 H262.0 Q266.0 110.0 266.0 114.0 V260.0 L256.0 245.0 L246.0 260.0 Z" fill="#c97548"/>
+      <path d="M261.5 118.0 V242.0" stroke="#e09667" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>
+      <circle cx="437.0" cy="390.0" r="29" fill="url(#goldSpinemark)"/>
+      <path d="M425.0 391.0 l8 9 l16 -18" fill="none" stroke="#122a32" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -616,73 +958,35 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function enrichWarningItem(wi, relPath) {
+    const t = tr();
     if (wi && typeof wi === "object" && wi.location && wi.how_to) {
       return {
         text: wi.text || "",
         location: wi.location,
         how_to: wi.how_to,
-        action_label: wi.action_label || (wi.is_legacy_changelog ? "升级为四列表格" : "处理提示"),
-        prompt: wi.prompt || `请检查组内标准「${relPath}」的这项提示，经我确认后再完善：${wi.text || ""}`,
+        action_label: wi.action_label || t.askDefault,
+        prompt: wi.prompt || `${relPath}: ${wi.text || ""}`,
         is_legacy_changelog: Boolean(wi.is_legacy_changelog)
       };
     }
     const text = (wi && typeof wi === "object") ? String(wi.text || "") : String(wi || "");
-    const isLegacy = text.includes("变更记录不是四列表格");
-    if (isLegacy) {
-      return {
-        text,
-        location: `${relPath} 末尾「## 变更记录」（当前为旧式列表）`,
-        how_to: "点击下方按钮让助手先预览再转为标准四列表格（lab_protocol.py migrate），或打开源文件手动改为 | 版本 | 日期 | 改了什么 | 为什么 | 表格。",
-        action_label: "升级为四列表格",
-        prompt: (wi && wi.prompt) || `请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py migrate "${relPath}" 预览将旧式变更记录转为四列表格，经我确认后再加 --apply 执行。`,
-        is_legacy_changelog: true
-      };
-    }
-    if (text.includes("待补")) {
-      return {
-        text,
-        location: `${relPath} 正文中的「待补」占位内容`,
-        how_to: "点击「打开源文件」直接替换这些占位内容，或点下方按钮让助手逐项与你确认后补全（若有意的待确认可保留）。",
-        action_label: "补全待补项",
-        prompt: (wi && wi.prompt) || `请读取组内标准「${relPath}」中仍含「待补」的内容，向我逐项确认后再补全并跑 lab_protocol.py check。`,
-        is_legacy_changelog: false
-      };
-    }
-    if (text.includes("维护位置")) {
-      return {
-        text,
-        location: `${relPath} 顶部元数据表「维护位置」一行`,
-        how_to: "打开源文件用反引号包住路径，或让助手代为修正。",
-        action_label: "修正维护位置",
-        prompt: (wi && wi.prompt) || `请检查组内标准「${relPath}」的维护位置字段并经我确认后用反引号包住。`,
-        is_legacy_changelog: false
-      };
-    }
-    if (text.includes("没找到「")) {
-      return {
-        text,
-        location: `${relPath} 正文一级小节（##）`,
-        how_to: "如需要可按固定模板补全该建议小节；若本篇有意精简也可直接忽略（不影响体检通过）。",
-        action_label: "补全建议小节",
-        prompt: (wi && wi.prompt) || `请检查组内标准「${relPath}」的这项提示，经我确认后再完善：${text}`,
-        is_legacy_changelog: false
-      };
-    }
     return {
       text,
-      location: relPath || "对应源文件",
-      how_to: "点击「打开源文件」查看，或交由助手核对后完善。",
-      action_label: "处理提示",
-      prompt: (wi && wi.prompt) || `请检查组内标准「${relPath}」的这项提示，经我确认后再完善：${text}`,
-      is_legacy_changelog: false
+      location: relPath || "",
+      how_to: t.openSource,
+      action_label: t.askDefault,
+      prompt: (wi && wi.prompt) || `${relPath}: ${text}`,
+      is_legacy_changelog: text.includes("变更记录不是四列表格") || text.includes("legacy bullet format")
     };
   }
 
   function normalizeTip(tip) {
+    const t = tr();
     if (tip && typeof tip === "object") {
       return {
         module: tip.module || "structure",
@@ -690,31 +994,23 @@
         location: tip.location || "",
         how_to: tip.how_to || "",
         action_label: tip.action_label || "",
-        prompt: tip.prompt || `请核对这项提示：${tip.text || ""}`,
+        prompt: tip.prompt || `${tip.text || ""}`,
         file_uri: tip.file_uri || ""
       };
     }
     const text = String(tip || "");
-    return {
-      module: "structure",
-      text,
-      location: "",
-      how_to: "",
-      action_label: "",
-      prompt: `请核对这项提示：${text}`,
-      file_uri: ""
-    };
+    return { module: "structure", text, location: "", how_to: "", action_label: "", prompt: text, file_uri: "" };
   }
 
-  // Host interaction helpers (strictly read-only: only send prompt / attach context / open file view)
   async function sendPromptToChat(text, label) {
+    const t = tr();
     if (hostCapabilities && hostCapabilities.message) {
       try {
         await rpcRequest("ui/message", {
           role: "user",
           content: [{ type: "text", text }]
         });
-        showToast("已发送到对话区");
+        showToast(t.toastSent);
         return;
       } catch (_e) {}
     }
@@ -724,10 +1020,10 @@
           content: [{
             type: "text",
             text,
-            _meta: { "com.google.antigravity/ui": { label: label || "Lab Ops 待办" } }
+            _meta: { "com.google.antigravity/ui": { label: label || "Lab Ops" } }
           }]
         });
-        showToast("已附加到下一条对话上下文");
+        showToast(t.toastAttached);
         return;
       } catch (_e) {}
     }
@@ -735,9 +1031,10 @@
   }
 
   function copyText(text) {
+    const t = tr();
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
-        () => showToast("已复制指令，可粘贴到对话区执行"),
+        () => showToast(t.toastCopied),
         () => fallbackCopy(text)
       );
     } else {
@@ -746,37 +1043,34 @@
   }
 
   function fallbackCopy(text) {
+    const t = tr();
     const ta = document.createElement("textarea");
     ta.value = text;
     ta.style.position = "fixed";
     ta.style.opacity = "0";
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); showToast("已复制指令"); } catch (_e) {}
+    try { document.execCommand("copy"); showToast(t.toastCopied); } catch (_e) {}
     document.body.removeChild(ta);
   }
 
   async function openSourceFile(uri) {
     if (!uri) return;
     try {
-      const res = await rpcRequest("com.google.antigravity/toggle-aux-pane", {
-        tabType: "fileView",
-        uri
-      });
-      if (res && res.isError) {
-        copyText(uri);
-      }
+      const res = await rpcRequest("com.google.antigravity/toggle-aux-pane", { tabType: "fileView", uri });
+      if (res && res.isError) copyText(uri);
     } catch (_e) {
       copyText(uri);
     }
   }
 
-  async function refreshSnapshot(customConfig, customAsOf) {
+  async function refreshSnapshot(customConfig, customAsOf, customLang) {
     const prevConfig = currentConfigPath;
     if (customConfig !== undefined) currentConfigPath = customConfig;
     if (customAsOf !== undefined) currentAsOf = customAsOf;
+    const reqLang = customLang !== undefined ? customLang : langPref;
     try {
-      const args = { tab: activeTab };
+      const args = { tab: activeTab, lang: reqLang };
       if (currentConfigPath.trim()) args.config_path = currentConfigPath.trim();
       if (currentAsOf.trim()) args.as_of = currentAsOf.trim();
       const res = await rpcRequest("tools/call", {
@@ -786,14 +1080,12 @@
       if (res && res.structuredContent) {
         gotInitialData = true;
         snapshot = res.structuredContent;
-        if (customConfig !== undefined && customConfig !== prevConfig) {
-          tipsCollapsed = null;
-        }
+        if (customConfig !== undefined && customConfig !== prevConfig) tipsCollapsed = null;
         render();
-        showToast("已从本地 Markdown 重新读取");
+        showToast(tr().toastRefreshed);
       }
     } catch (_e) {
-      showToast("刷新失败：当前宿主未开放 serverTools");
+      showToast(tr().toastRefreshFail);
     }
   }
 
@@ -810,7 +1102,6 @@
     }
   }
 
-  // Register postMessage listener BEFORE ui/initialize
   window.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.jsonrpc !== "2.0") return;
@@ -827,9 +1118,7 @@
 
     if (data.method) {
       if (data.method === "ping" || data.method === "ui/resource-teardown") {
-        if (data.id !== undefined) {
-          post({ jsonrpc: "2.0", id: data.id, result: {} });
-        }
+        if (data.id !== undefined) post({ jsonrpc: "2.0", id: data.id, result: {} });
         return;
       }
       if (data.method === "ui/notifications/tool-result") {
@@ -846,46 +1135,37 @@
       if (data.method === "ui/notifications/host-context-changed") {
         hostContext = Object.assign({}, hostContext, data.params || {});
         applyTheme(hostContext);
-        return;
       }
     }
   });
-
-  const MODULE_LABELS = {
-    people: "人 · 成员",
-    projects: "事 · 课题",
-    ideas: "思 · 灵感",
-    equipment: "器 · 设备",
-    protocols: "规 · 标准",
-    structure: "结构"
-  };
 
   function hasChatBridge() {
     return Boolean(hostCapabilities && (hostCapabilities.message || hostCapabilities.updateModelContext));
   }
 
   function actionButtonsHtml(promptText, label, opts) {
+    const t = tr();
     const options = opts || {};
     const encPrompt = encodeURIComponent(promptText);
     const encLabel = encodeURIComponent(label || "Lab Ops");
     const canMsg = Boolean(hostCapabilities && hostCapabilities.message);
     const canCtx = Boolean(hostCapabilities && hostCapabilities.updateModelContext);
-    const rawPrimary = options.primaryLabel || "对话处理";
+    const rawPrimary = options.primaryLabel || "";
     const btnClass = options.warn ? "btn btn-warn" : "btn btn-primary";
     let html = "";
     if (options.fileUri) {
-      html += `<button class="btn" data-open-uri="${esc(options.fileUri)}">${esc(options.fileLabel || "打开源文件")}</button>`;
+      html += `<button class="btn" data-open-uri="${esc(options.fileUri)}">${esc(options.fileLabel || t.openSource)}</button>`;
     }
     if (canMsg) {
-      const textLabel = options.primaryLabel ? (rawPrimary.startsWith("让助手") ? rawPrimary : `让助手：${rawPrimary}`) : "让助手处理";
+      const textLabel = rawPrimary ? t.askPrefix(rawPrimary) : t.askDefault;
       html += `<button class="${btnClass}" data-action="prompt" data-prompt="${encPrompt}" data-label="${encLabel}">${esc(textLabel)}</button>`;
-      html += `<button class="btn" data-action="copy" data-prompt="${encPrompt}">复制指令</button>`;
+      html += `<button class="btn" data-action="copy" data-prompt="${encPrompt}">${esc(t.copyBtn)}</button>`;
     } else if (canCtx) {
-      const textLabel = options.primaryLabel ? `附加到对话：${rawPrimary}` : "附加到对话";
+      const textLabel = rawPrimary ? t.attachPrefix(rawPrimary) : t.attachDefault;
       html += `<button class="${btnClass}" data-action="prompt" data-prompt="${encPrompt}" data-label="${encLabel}">${esc(textLabel)}</button>`;
-      html += `<button class="btn" data-action="copy" data-prompt="${encPrompt}">复制指令</button>`;
+      html += `<button class="btn" data-action="copy" data-prompt="${encPrompt}">${esc(t.copyBtn)}</button>`;
     } else {
-      html += `<button class="${btnClass}" data-action="copy" data-prompt="${encPrompt}">复制给助手的指令</button>`;
+      html += `<button class="${btnClass}" data-action="copy" data-prompt="${encPrompt}">${esc(t.copyForAssistant)}</button>`;
     }
     return html;
   }
@@ -909,78 +1189,39 @@
   }
 
   function renderUnconfigured() {
+    const t = tr();
+    const lang = uiLang();
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
     const root = document.getElementById("app");
-    const initPrompt = "请帮我使用 lab-ops 初始化一个新的实验室记录目录（先询问我希望放在哪个路径及协作模式）。";
+    const nextLang = lang === "zh" ? "en" : "zh";
+    const toggleText = lang === "zh" ? "EN" : "中文";
     root.innerHTML = `
       <div class="topbar">
         <div class="brand">
-          <div class="logo-dot" aria-hidden="true">
-            <svg width="32" height="32" viewBox="0 0 512 512" role="img" aria-label="lab-ops">
-              <defs>
-                <linearGradient id="bgmark" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#122a32"/><stop offset="1" stop-color="#0d2027"/>
-                </linearGradient>
-                <radialGradient id="glowAmark" cx="0.84" cy="0.08" r="0.62">
-                  <stop offset="0" stop-color="#d5ae70" stop-opacity=".30"/><stop offset="1" stop-color="#d5ae70" stop-opacity="0"/>
-                </radialGradient>
-                <radialGradient id="glowBmark" cx="0.98" cy="1.03" r="0.55">
-                  <stop offset="0" stop-color="#c97548" stop-opacity=".26"/><stop offset="1" stop-color="#c97548" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="goldSpinemark" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#f0cf9a"/><stop offset="1" stop-color="#c99559"/>
-                </linearGradient>
-                <linearGradient id="shelfmark" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stop-color="#d5ae70" stop-opacity=".45"/><stop offset=".5" stop-color="#d5ae70"/><stop offset="1" stop-color="#d5ae70" stop-opacity=".45"/>
-                </linearGradient>
-                <radialGradient id="grainmark" cx="0.5" cy="0.5" r="0.5">
-                  <stop offset="0" stop-color="#f2e8d2" stop-opacity=".85"/><stop offset="1" stop-color="#f2e8d2" stop-opacity="0"/>
-                </radialGradient>
-                <pattern id="dotsmark" patternUnits="userSpaceOnUse" width="26" height="26">
-                  <circle cx="2" cy="2" r="1.5" fill="url(#grainmark)" opacity=".15"/>
-                </pattern>
-              </defs>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgmark)"/>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#dotsmark)"/>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowAmark)"/>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowBmark)"/>
-              <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" stroke="#f6f0e2" stroke-opacity=".09" stroke-width="3"/>
-              <rect x="75.0" y="386" width="332.0" height="8" rx="4" fill="url(#shelfmark)"/>
-              <path d="M101.0 366.0 V201.0 A13 13 0 0 1 114.0 188.0 H134.0 A13 13 0 0 1 147.0 201.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="113.0" y="211.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M167.0 366.0 V167.0 A13 13 0 0 1 180.0 154.0 H200.0 A13 13 0 0 1 213.0 167.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="179.0" y="177.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M233.0 366.0 V135.0 A13 13 0 0 1 246.0 122.0 H266.0 A13 13 0 0 1 279.0 135.0 V366.0 Z" fill="url(#goldSpinemark)"/>
-              <rect x="245.0" y="145.0" width="22" height="5" rx="2.5" fill="#122a32" opacity=".50"/>
-              <path d="M299.0 366.0 V183.0 A13 13 0 0 1 312.0 170.0 H332.0 A13 13 0 0 1 345.0 183.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="311.0" y="193.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M365.0 366.0 V219.0 A13 13 0 0 1 378.0 206.0 H398.0 A13 13 0 0 1 411.0 219.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="377.0" y="229.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M246.0 114.0 Q246.0 110.0 250.0 110.0 H262.0 Q266.0 110.0 266.0 114.0 V260.0 L256.0 245.0 L246.0 260.0 Z" fill="#c97548"/>
-              <path d="M261.5 118.0 V242.0" stroke="#e09667" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>
-              <circle cx="437.0" cy="390.0" r="29" fill="url(#goldSpinemark)"/>
-              <path d="M425.0 391.0 l8 9 l16 -18" fill="none" stroke="#122a32" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
+          <div class="logo-dot" aria-hidden="true">${logoSvgHtml()}</div>
           <div class="title-wrap">
             <div class="title-row">
-              <h1 class="title">Lab Ops 实验室看板</h1>
-              <span class="badge badge-neutral">只读投影 · 零联网</span>
+              <h1 class="title">${esc(t.appTitle)}</h1>
+              <span class="badge badge-neutral">${esc(t.readOnlyOffline)}</span>
             </div>
-            <div class="subtitle">人 · 事 · 思 · 器 · 规 五套纯 Markdown 记录</div>
+            <div class="subtitle">${esc(t.unconfSub)}</div>
           </div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="btn-onboard-lang" data-set-lang="${nextLang}">${toggleText}</button>
         </div>
       </div>
       <div class="card" style="margin-top:16px;">
-        <div class="section-title" style="margin-bottom:6px;">当前目录未定位到 lab.config.json</div>
+        <div class="section-title" style="margin-bottom:6px;">${esc(t.unconfTitle)}</div>
         <div style="color:var(--text-secondary);margin-bottom:10px;">
-          查找顺序：<code>${esc(snapshot.search_order || "--config → $LAB_CONFIG → 向上查找")}</code>
+          ${esc(t.searchOrder)}<code>${esc(snapshot.search_order || "--config → $LAB_CONFIG → walk up")}</code>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
-          <input id="cfg-input" class="input" style="min-width:220px;flex:1;" placeholder="输入已有实验室根目录或 lab.config.json（如 D:\\lab 或 /path/to/lab）" value="${esc(currentConfigPath)}">
-          <button class="btn btn-primary" id="btn-load-cfg">读取目录</button>
+          <input id="cfg-input" class="input" style="min-width:220px;flex:1;" placeholder="${esc(t.unconfPlaceholder)}" value="${esc(currentConfigPath)}">
+          <button class="btn btn-primary" id="btn-load-cfg">${esc(t.loadDir)}</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          ${actionButtonsHtml(initPrompt, "初始化实验室")}
+          ${actionButtonsHtml(t.initPrompt, t.initLab)}
         </div>
       </div>
     `;
@@ -988,34 +1229,35 @@
   }
 
   function renderOverview() {
+    const t = tr();
     const c = snapshot.counts;
     const problems = snapshot.problems || [];
     const tips = (snapshot.tips || []).map(normalizeTip);
     const isCollapsed = (tipsCollapsed === null) ? (problems.length > 0) : tipsCollapsed;
 
     const kpis = [
-      { tab: "people", label: "人 · 成员名单", val: `${c.students}`, sub: `已毕业 ${c.alumni} 人` },
-      { tab: "projects", label: "事 · 在研课题", val: `${c.projects}`, sub: `已结题 ${c.projects_closed} 个` },
-      { tab: "ideas", label: "思 · 灵感收件箱", val: `${c.ideas_pending}`, sub: `待判 / 共 ${c.ideas_total} 条（超期 ${c.ideas_stale}）` },
-      { tab: "equipment", label: "器 · 仪器台账", val: `${c.equipment_total}`, sub: `到期 ${c.equipment_due} · 维修 ${c.equipment_repair}` },
-      { tab: "protocols", label: "规 · 组内标准", val: `${c.protocols}`, sub: c.protocol_series > 0 ? `${c.protocol_series} 个系列 · ${c.protocol_standalone} 份独立` : "现行版 Protocol" }
+      { tab: "people", label: t.kpi.people, val: `${c.students}`, sub: t.kpi.peopleSub(c.alumni) },
+      { tab: "projects", label: t.kpi.projects, val: `${c.projects}`, sub: t.kpi.projectsSub(c.projects_closed) },
+      { tab: "ideas", label: t.kpi.ideas, val: `${c.ideas_pending}`, sub: t.kpi.ideasSub(c.ideas_total, c.ideas_stale) },
+      { tab: "equipment", label: t.kpi.equipment, val: `${c.equipment_total}`, sub: t.kpi.equipmentSub(c.equipment_due, c.equipment_repair) },
+      { tab: "protocols", label: t.kpi.protocols, val: `${c.protocols}`, sub: c.protocol_series > 0 ? t.kpi.protocolsSeries(c.protocol_series, c.protocol_standalone) : t.kpi.protocolsActive }
     ];
 
     let probHtml = "";
     if (problems.length === 0) {
       probHtml = `<div class="card" style="border-left:3px solid var(--ok);">
-        <span class="badge badge-ok">无阻塞项</span>
-        <span style="margin-left:8px;">${tips.length > 0 ? "五套记录无阻塞错误；下方有可选提示项可按需处理。" : "人 · 事 · 思 · 器 · 规 五套记录全部自洽。"}</span>
+        <span class="badge badge-ok">${esc(t.noBlockers)}</span>
+        <span style="margin-left:8px;">${esc(tips.length > 0 ? t.overviewNoBlockWithTips : t.overviewAllOk)}</span>
       </div>`;
     } else {
       probHtml = problems.map((p) => `
         <div class="problem-item">
           <div class="item-body">
-            <span class="badge badge-danger">${esc(MODULE_LABELS[p.module] || p.module)}</span>
+            <span class="badge badge-danger">${esc(t.modules[p.module] || p.module)}</span>
             <span style="margin-left:6px;">${esc(p.text)}</span>
           </div>
           <div class="item-actions">
-            ${actionButtonsHtml(p.prompt, MODULE_LABELS[p.module] || "体检待办", { fileUri: p.file_uri })}
+            ${actionButtonsHtml(p.prompt, t.modules[p.module] || "Lab Ops", { fileUri: p.file_uri })}
           </div>
         </div>
       `).join("");
@@ -1026,24 +1268,24 @@
       tipsHtml = `
         <div class="section">
           <div class="section-head">
-            <h2 class="section-title">仅供参考（不影响退出码 · ${tips.length} 项）</h2>
-            <button class="btn btn-ghost" id="btn-toggle-tips">${isCollapsed ? `展开 ${tips.length} 项提示` : "收起提示"}</button>
+            <h2 class="section-title">${esc(t.notesTitle(tips.length))}</h2>
+            <button class="btn btn-ghost" id="btn-toggle-tips">${esc(isCollapsed ? t.expandTips(tips.length) : t.collapseTips)}</button>
           </div>
-          ${isCollapsed ? "" : tips.map((t) => `
+          ${isCollapsed ? "" : tips.map((tp) => `
             <div class="tip-item">
               <div class="item-body">
                 <div>
-                  <span class="badge badge-warn">${esc(MODULE_LABELS[t.module] || t.module)}</span>
-                  <span style="margin-left:6px;">${esc(t.text)}</span>
+                  <span class="badge badge-warn">${esc(t.modules[tp.module] || tp.module)}</span>
+                  <span style="margin-left:6px;">${esc(tp.text)}</span>
                 </div>
-                ${t.location ? `<div class="tip-meta"><strong>指向：</strong>${esc(t.location)}</div>` : ""}
-                ${t.how_to ? `<div class="tip-meta"><strong>操作：</strong>${esc(t.how_to)}</div>` : ""}
+                ${tp.location ? `<div class="tip-meta"><strong>${esc(t.whereLabel)}</strong>${esc(tp.location)}</div>` : ""}
+                ${tp.how_to ? `<div class="tip-meta"><strong>${esc(t.howLabel)}</strong>${esc(tp.how_to)}</div>` : ""}
               </div>
               <div class="item-actions">
-                ${actionButtonsHtml(t.prompt, t.action_label || MODULE_LABELS[t.module] || "提示项", {
-                  fileUri: t.file_uri,
+                ${actionButtonsHtml(tp.prompt, tp.action_label || t.modules[tp.module] || "Note", {
+                  fileUri: tp.file_uri,
                   warn: true,
-                  primaryLabel: t.action_label || ""
+                  primaryLabel: tp.action_label || ""
                 })}
               </div>
             </div>
@@ -1064,8 +1306,8 @@
       </div>
       <div class="section">
         <div class="section-head">
-          <h2 class="section-title">体检待处理项（${problems.length}）</h2>
-          <span style="font-size:11.5px;color:var(--text-tertiary);">点击操作仅回填指令到对话，经 lab_guard 与您确认后才落盘</span>
+          <h2 class="section-title">${esc(t.actionNeededTitle(problems.length))}</h2>
+          <span style="font-size:11.5px;color:var(--text-tertiary);">${esc(t.readOnlyHint)}</span>
         </div>
         ${probHtml}
       </div>
@@ -1074,6 +1316,8 @@
   }
 
   function renderPeople() {
+    const t = tr();
+    const isEn = uiLang() === "en";
     const p = snapshot.people;
     const files = snapshot.meta.files || {};
     const roles = Array.from(new Set(p.current.map((r) => r.role)));
@@ -1092,27 +1336,27 @@
     const collisions = Object.entries(p.collisions || {});
     const collisionBanner = collisions.length
       ? `<div class="card" style="border-left:3px solid var(--warn);margin-top:10px;">
-           <span class="badge badge-warn">姓氏撞名提醒</span>
-           <span style="margin-left:6px;color:var(--text-secondary);">指代时需确认对象：${collisions.map(([k, v]) => `${esc(k)}（${esc(v.join("、"))}）`).join("；")}</span>
+           <span class="badge badge-warn">${esc(t.collisionBadge)}</span>
+           <span style="margin-left:6px;color:var(--text-secondary);">${esc(t.collisionPrefix)}${collisions.map(([k, v]) => `${esc(k)} (${esc(v.join(isEn ? ", " : "、"))})`).join(isEn ? "; " : "；")}</span>
          </div>`
       : "";
 
     const badgeFor = (r) => {
-      if (r.badge === "overdue") return `<span class="badge badge-danger">已超毕业期</span>`;
-      if (r.badge === "mismatch") return `<span class="badge badge-warn">年级待同步</span>`;
-      if (r.badge === "due_soon") return `<span class="badge badge-info">6个月内毕业</span>`;
-      return `<span class="badge badge-ok">正常</span>`;
+      if (r.badge === "overdue") return `<span class="badge badge-danger">${esc(t.stOverdue)}</span>`;
+      if (r.badge === "mismatch") return `<span class="badge badge-warn">${esc(t.stMismatch)}</span>`;
+      if (r.badge === "due_soon") return `<span class="badge badge-info">${esc(t.stDueSoon)}</span>`;
+      return `<span class="badge badge-ok">${esc(t.stOk)}</span>`;
     };
 
     return `
       ${collisionBanner}
       <div class="filter-bar">
-        <input class="input" data-filter="peopleSearch" placeholder="搜索姓名 / 缩写 / 年级…" value="${esc(filters.peopleSearch)}">
+        <input class="input" data-filter="peopleSearch" placeholder="${esc(t.peopleSearch)}" value="${esc(filters.peopleSearch)}">
         <select class="input" data-filter="peopleRole">
-          <option value="all">全部身份</option>
+          <option value="all">${esc(t.allRoles)}</option>
           ${roles.map((r) => `<option value="${esc(r)}" ${filters.peopleRole === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
         </select>
-        ${hasActiveFilters("people") ? `<button class="btn btn-ghost" data-reset-tab="people">重置筛选</button>` : ""}
+        ${hasActiveFilters("people") ? `<button class="btn btn-ghost" data-reset-tab="people">${esc(t.resetFilters)}</button>` : ""}
         <div style="display:flex;gap:4px;flex-wrap:wrap;">${gradeBar}</div>
         <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
           ${files.team ? `<button class="btn" data-open-uri="${esc(files.team)}">TEAM.md</button>` : ""}
@@ -1120,33 +1364,37 @@
         </div>
       </div>
 
-      <div class="section-head"><h2 class="section-title">在校成员（${rows.length} / ${p.current.length}）</h2></div>
-      ${rows.length === 0 ? `<div class="empty">没有匹配的在校成员</div>` : `
+      <div class="section-head"><h2 class="section-title">${esc(t.activeMembers(rows.length, p.current.length))}</h2></div>
+      ${rows.length === 0 ? `<div class="empty">${esc(t.noMatchMembers)}</div>` : `
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>姓名</th>
-                <th>身份</th>
-                <th class="col-hide-sm">缩写</th>
-                <th class="col-hide-sm">入学</th>
-                <th class="col-hide-sm">表内年级</th>
-                <th>重算年级</th>
-                <th>预计毕业</th>
-                <th>状态</th>
-                <th>操作</th>
+                <th>${esc(t.thName)}</th>
+                <th>${esc(t.thRole)}</th>
+                <th class="col-hide-sm">${esc(t.thAbbr)}</th>
+                <th class="col-hide-sm">${esc(t.thEnroll)}</th>
+                <th class="col-hide-sm">${esc(t.thStoredYr)}</th>
+                <th>${esc(t.thCompYr)}</th>
+                <th>${esc(t.thExpGrad)}</th>
+                <th>${esc(t.thStatus)}</th>
+                <th>${esc(t.thAction)}</th>
               </tr>
             </thead>
             <tbody>
               ${rows.map((r) => {
-                const gradText = r.custom_years ? `${r.expected_grad}（${r.years}年）` : r.expected_grad;
-                const prompt = r.badge === "overdue" || r.badge === "due_soon"
-                  ? `请按 lab-ops 毕业转档规则核对「${r.name}」（预计毕业 ${r.expected_grad}）：先向我确认是否已毕业及毕业去向，确认后再从 TEAM.md 转档至 ALUMNI.md。`
-                  : `请帮我查看「${r.name}」目前负责的在研课题与最新进展。`;
+                const gradText = r.custom_years ? `${r.expected_grad}${t.yearsSuffix(r.years)}` : r.expected_grad;
+                const prompt = isEn
+                  ? ((r.badge === "overdue" || r.badge === "due_soon")
+                      ? `Using lab-ops graduation rules, review '${r.name}' (expected ${r.expected_grad}): confirm graduation and destination with me before transferring from TEAM.md to ALUMNI.md.`
+                      : `Show active projects and latest updates led by '${r.name}'.`)
+                  : ((r.badge === "overdue" || r.badge === "due_soon")
+                      ? `请按 lab-ops 毕业转档规则核对「${r.name}」（预计毕业 ${r.expected_grad}）：先向我确认是否已毕业及毕业去向，确认后再从 TEAM.md 转档至 ALUMNI.md。`
+                      : `请帮我查看「${r.name}」目前负责的在研课题与最新进展。`);
                 return `<tr>
                   <td>
                     <strong>${esc(r.name)}</strong>
-                    <div class="cell-meta-sm">${esc(r.abbr || "—")} · 入学 ${esc(r.enroll)}</div>
+                    <div class="cell-meta-sm">${esc(r.abbr || "—")} · ${esc(t.enrollShort)} ${esc(r.enroll)}</div>
                   </td>
                   <td>${esc(r.role)}</td>
                   <td class="col-hide-sm"><code>${esc(r.abbr || "—")}</code></td>
@@ -1164,11 +1412,11 @@
       `}
 
       <div class="section">
-        <div class="section-head"><h2 class="section-title">毕业生名录（${p.alumni.length}）</h2></div>
-        ${p.alumni.length === 0 ? `<div class="empty">暂无毕业生记录</div>` : `
+        <div class="section-head"><h2 class="section-title">${esc(t.alumniTitle(p.alumni.length))}</h2></div>
+        ${p.alumni.length === 0 ? `<div class="empty">${esc(t.noAlumni)}</div>` : `
           <div class="table-wrap">
             <table>
-              <thead><tr><th>姓名</th><th>身份</th><th>毕业年月</th><th>毕业去向</th><th class="col-hide-sm">课题 / 论文</th></tr></thead>
+              <thead><tr><th>${esc(t.thName)}</th><th>${esc(t.thRole)}</th><th>${esc(t.thGradDate)}</th><th>${esc(t.thDest)}</th><th class="col-hide-sm">${esc(t.thProjPaper)}</th></tr></thead>
               <tbody>
                 ${p.alumni.map((a) => `<tr>
                   <td>
@@ -1177,7 +1425,7 @@
                   </td>
                   <td>${esc(a.role)}</td>
                   <td>${esc(a.grad)}</td>
-                  <td>${a.pending_dest ? `<span class="badge badge-warn">待补</span>` : esc(a.destination)}</td>
+                  <td>${a.pending_dest ? `<span class="badge badge-warn">${esc(t.tbd)}</span>` : esc(a.destination)}</td>
                   <td class="col-hide-sm">${esc(a.project)}</td>
                 </tr>`).join("")}
               </tbody>
@@ -1189,6 +1437,8 @@
   }
 
   function renderProjects() {
+    const t = tr();
+    const isEn = uiLang() === "en";
     const prj = snapshot.projects;
     const files = snapshot.meta.files || {};
     const statuses = Array.from(new Set(prj.active.map((r) => r.status)));
@@ -1202,35 +1452,37 @@
 
     return `
       <div class="filter-bar">
-        <input class="input" data-filter="projectSearch" placeholder="搜索负责人 / 课题名 / 摘要…" value="${esc(filters.projectSearch)}">
+        <input class="input" data-filter="projectSearch" placeholder="${esc(t.projSearch)}" value="${esc(filters.projectSearch)}">
         <select class="input" data-filter="projectStatus">
-          <option value="all">全部状态</option>
+          <option value="all">${esc(t.allStatuses)}</option>
           ${statuses.map((s) => `<option value="${esc(s)}" ${filters.projectStatus === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
         </select>
-        ${hasActiveFilters("projects") ? `<button class="btn btn-ghost" data-reset-tab="projects">重置筛选</button>` : ""}
+        ${hasActiveFilters("projects") ? `<button class="btn btn-ghost" data-reset-tab="projects">${esc(t.resetFilters)}</button>` : ""}
         <div style="margin-left:auto;display:flex;gap:6px;">
           ${files.projects_index ? `<button class="btn" data-open-uri="${esc(files.projects_index)}">INDEX.md</button>` : ""}
         </div>
       </div>
 
-      <div class="section-head"><h2 class="section-title">在研课题（${rows.length} / ${prj.active.length}）</h2></div>
-      ${rows.length === 0 ? `<div class="empty">没有匹配的在研课题</div>` : `
+      <div class="section-head"><h2 class="section-title">${esc(t.activeProjects(rows.length, prj.active.length))}</h2></div>
+      ${rows.length === 0 ? `<div class="empty">${esc(t.noMatchProjects)}</div>` : `
         <div class="table-wrap">
           <table>
-            <thead><tr><th>负责人</th><th>课题名</th><th>状态</th><th class="col-hide-sm">一句话摘要</th><th class="col-hide-sm">最后更新</th><th>健康度</th><th>操作</th></tr></thead>
+            <thead><tr><th>${esc(t.thLead)}</th><th>${esc(t.thProject)}</th><th>${esc(t.thStatus)}</th><th class="col-hide-sm">${esc(t.thSummary)}</th><th class="col-hide-sm">${esc(t.thUpdated)}</th><th>${esc(t.thHealth)}</th><th>${esc(t.thAction)}</th></tr></thead>
             <tbody>
               ${rows.map((r) => {
-                let health = `<span class="badge badge-ok">正常</span>`;
-                if (!r.dir_exists) health = `<span class="badge badge-danger">缺目录</span>`;
-                else if (!r.archive_exists) health = `<span class="badge badge-danger">缺 01-档案.md</span>`;
-                else if (r.stale) health = `<span class="badge badge-warn">${r.age_days}天未更</span>`;
-                const prompt = `请读取课题「${r.name}」（目录 ${r.dir}）的 01-档案.md，汇报当前关键结果、卡点与下一步计划。`;
+                let health = `<span class="badge badge-ok">${esc(t.stOk)}</span>`;
+                if (!r.dir_exists) health = `<span class="badge badge-danger">${esc(t.hMissingDir)}</span>`;
+                else if (!r.archive_exists) health = `<span class="badge badge-danger">${esc(t.hMissingRec)}</span>`;
+                else if (r.stale) health = `<span class="badge badge-warn">${esc(t.hStale(r.age_days))}</span>`;
+                const prompt = isEn
+                  ? `Read the project record for '${r.name}' (${r.dir}) and summarize key results, blockers, and next steps.`
+                  : `请读取课题「${r.name}」（目录 ${r.dir}）的 01-档案.md，汇报当前关键结果、卡点与下一步计划。`;
                 return `<tr>
                   <td>${esc(r.owner)}</td>
                   <td>
                     <strong>${esc(r.name)}</strong>
                     <div style="font-size:11px;color:var(--text-tertiary);"><code>${esc(r.dir)}</code></div>
-                    <div class="cell-meta-sm">${esc(r.summary)} · 更新 ${esc(r.updated)}</div>
+                    <div class="cell-meta-sm">${esc(r.summary)} · ${esc(t.updatedShort)} ${esc(r.updated)}</div>
                   </td>
                   <td><span class="badge badge-info">${esc(r.status)}</span></td>
                   <td class="col-hide-sm">${esc(r.summary)}</td>
@@ -1238,7 +1490,7 @@
                   <td>${health}</td>
                   <td>
                     <div class="item-actions">
-                      ${actionButtonsHtml(prompt, r.name, { fileUri: r.file_uri, fileLabel: "档案" })}
+                      ${actionButtonsHtml(prompt, r.name, { fileUri: r.file_uri, fileLabel: t.recordShort })}
                     </div>
                   </td>
                 </tr>`;
@@ -1249,18 +1501,15 @@
       `}
 
       <div class="section">
-        <div class="section-head"><h2 class="section-title">已结题归档（${prj.closed.length}）</h2></div>
-        ${prj.closed.length === 0 ? `<div class="empty">暂无已结题课题</div>` : `
+        <div class="section-head"><h2 class="section-title">${esc(t.completedTitle(prj.closed.length))}</h2></div>
+        ${prj.closed.length === 0 ? `<div class="empty">${esc(t.noCompleted)}</div>` : `
           <div class="table-wrap">
             <table>
-              <thead><tr><th>负责人</th><th>课题名</th><th>结题时间</th><th>产出</th><th class="col-hide-sm">归档目录</th></tr></thead>
+              <thead><tr><th>${esc(t.thLead)}</th><th>${esc(t.thProject)}</th><th>${esc(t.thClosedDate)}</th><th>${esc(t.thOutputs)}</th><th class="col-hide-sm">${esc(t.thArchDir)}</th></tr></thead>
               <tbody>
                 ${prj.closed.map((c) => `<tr>
                   <td>${esc(c.owner)}</td>
-                  <td>
-                    <strong>${esc(c.name)}</strong>
-                    <div class="cell-meta-sm"><code>${esc(c.dir)}</code></div>
-                  </td>
+                  <td><strong>${esc(c.name)}</strong><div class="cell-meta-sm"><code>${esc(c.dir)}</code></div></td>
                   <td>${esc(c.closed_date)}</td>
                   <td>${esc(c.output)}</td>
                   <td class="col-hide-sm"><code>${esc(c.dir)}</code></td>
@@ -1274,51 +1523,52 @@
   }
 
   function renderIdeas() {
+    const t = tr();
+    const isEn = uiLang() === "en";
     const ideas = snapshot.ideas;
     const files = snapshot.meta.files || {};
     const q = filters.ideaSearch.trim().toLowerCase();
 
     const rows = ideas.rows.filter((r) => {
       if (filters.ideaFilter === "stale" && !r.stale) return false;
-      if (filters.ideaFilter === "pending" && r.status !== "待判") return false;
+      if (filters.ideaFilter === "pending" && !r.is_pending && r.status !== "待判" && r.status !== "Pending") return false;
       if (!q) return true;
       return `${r.author} ${r.idea} ${r.source} ${r.status}`.toLowerCase().includes(q);
     });
 
     return `
       <div class="filter-bar">
-        <input class="input" data-filter="ideaSearch" placeholder="搜索想法 / 提出人 / 来源…" value="${esc(filters.ideaSearch)}">
+        <input class="input" data-filter="ideaSearch" placeholder="${esc(t.ideaSearch)}" value="${esc(filters.ideaSearch)}">
         <select class="input" data-filter="ideaFilter">
-          <option value="all" ${filters.ideaFilter === "all" ? "selected" : ""}>全部灵感（${ideas.rows.length}）</option>
-          <option value="pending" ${filters.ideaFilter === "pending" ? "selected" : ""}>仅待判（${ideas.summary.pending}）</option>
-          <option value="stale" ${filters.ideaFilter === "stale" ? "selected" : ""}>待判超 90 天（${ideas.summary.stale}）</option>
+          <option value="all" ${filters.ideaFilter === "all" ? "selected" : ""}>${esc(t.allIdeas(ideas.rows.length))}</option>
+          <option value="pending" ${filters.ideaFilter === "pending" ? "selected" : ""}>${esc(t.pendingOnly(ideas.summary.pending))}</option>
+          <option value="stale" ${filters.ideaFilter === "stale" ? "selected" : ""}>${esc(t.staleIdeasOnly(ideas.summary.stale))}</option>
         </select>
-        ${hasActiveFilters("ideas") ? `<button class="btn btn-ghost" data-reset-tab="ideas">重置筛选</button>` : ""}
+        ${hasActiveFilters("ideas") ? `<button class="btn btn-ghost" data-reset-tab="ideas">${esc(t.resetFilters)}</button>` : ""}
         <div style="margin-left:auto;display:flex;gap:6px;">
           ${files.ideas ? `<button class="btn" data-open-uri="${esc(files.ideas)}">IDEAS.md</button>` : ""}
         </div>
       </div>
 
-      ${rows.length === 0 ? `<div class="empty">没有匹配的灵感记录</div>` : `
+      ${rows.length === 0 ? `<div class="empty">${esc(t.noMatchIdeas)}</div>` : `
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="col-hide-sm">日期</th><th>提出人</th><th>想法</th><th class="col-hide-sm">触发来源</th><th>状态</th><th>操作</th></tr></thead>
+            <thead><tr><th class="col-hide-sm">${esc(t.thDate)}</th><th>${esc(t.thAuthor)}</th><th>${esc(t.thIdea)}</th><th class="col-hide-sm">${esc(t.thSource)}</th><th>${esc(t.thStatus)}</th><th>${esc(t.thAction)}</th></tr></thead>
             <tbody>
               ${rows.map((r) => {
                 const stBadge = r.stale
-                  ? `<span class="badge badge-warn">${esc(r.status)} · ${r.age_days}天</span>`
+                  ? `<span class="badge badge-warn">${esc(r.status)} · ${esc(t.daysSuffix(r.age_days))}</span>`
                   : `<span class="badge badge-neutral">${esc(r.status)}</span>`;
-                const prompt = `请按 lab-ops 课题升格四条件（一句话问题、可证伪假设、证据或空白、PI 同意）帮我评估这条灵感是否具备立项条件：「${r.idea}」`;
+                const prompt = isEn
+                  ? `Evaluate this idea against the four lab-ops promotion criteria (one-sentence question, falsifiable hypothesis, evidence/gap, PI approval): "${r.idea}"`
+                  : `请按 lab-ops 课题升格四条件（一句话问题、可证伪假设、证据或空白、PI 同意）帮我评估这条灵感是否具备立项条件：「${r.idea}」`;
                 return `<tr>
                   <td class="col-hide-sm">${esc(r.date)}</td>
                   <td>${esc(r.author)}</td>
-                  <td>
-                    ${esc(r.idea)}
-                    <div class="cell-meta-sm">${esc(r.date)} · ${esc(r.source)}</div>
-                  </td>
+                  <td>${esc(r.idea)}<div class="cell-meta-sm">${esc(r.date)} · ${esc(r.source)}</div></td>
                   <td class="col-hide-sm">${esc(r.source)}</td>
                   <td>${stBadge}</td>
-                  <td><div class="item-actions">${actionButtonsHtml(prompt, "评估灵感")}</div></td>
+                  <td><div class="item-actions">${actionButtonsHtml(prompt, t.evalIdeaLabel)}</div></td>
                 </tr>`;
               }).join("")}
             </tbody>
@@ -1329,6 +1579,8 @@
   }
 
   function renderEquipment() {
+    const t = tr();
+    const isEn = uiLang() === "en";
     const eq = snapshot.equipment;
     const files = snapshot.meta.files || {};
     const q = filters.equipSearch.trim().toLowerCase();
@@ -1342,22 +1594,22 @@
 
     return `
       <div class="filter-bar">
-        <input class="input" data-filter="equipSearch" placeholder="搜索编号 / 设备名称 / 位置 / 负责人…" value="${esc(filters.equipSearch)}">
+        <input class="input" data-filter="equipSearch" placeholder="${esc(t.equipSearch)}" value="${esc(filters.equipSearch)}">
         <select class="input" data-filter="equipFilter">
-          <option value="all" ${filters.equipFilter === "all" ? "selected" : ""}>全部设备（${eq.rows.length}）</option>
-          <option value="due" ${filters.equipFilter === "due" ? "selected" : ""}>定期动作到期（${eq.summary.due}）</option>
-          <option value="repair" ${filters.equipFilter === "repair" ? "selected" : ""}>维修中（${eq.summary.in_repair.length}）</option>
+          <option value="all" ${filters.equipFilter === "all" ? "selected" : ""}>${esc(t.allEquip(eq.rows.length))}</option>
+          <option value="due" ${filters.equipFilter === "due" ? "selected" : ""}>${esc(t.dueEquip(eq.summary.due))}</option>
+          <option value="repair" ${filters.equipFilter === "repair" ? "selected" : ""}>${esc(t.repairEquip(eq.summary.in_repair.length))}</option>
         </select>
-        ${hasActiveFilters("equipment") ? `<button class="btn btn-ghost" data-reset-tab="equipment">重置筛选</button>` : ""}
+        ${hasActiveFilters("equipment") ? `<button class="btn btn-ghost" data-reset-tab="equipment">${esc(t.resetFilters)}</button>` : ""}
         <div style="margin-left:auto;display:flex;gap:6px;">
           ${files.equipment ? `<button class="btn" data-open-uri="${esc(files.equipment)}">EQUIPMENT.md</button>` : ""}
         </div>
       </div>
 
-      ${rows.length === 0 ? `<div class="empty">没有匹配的设备记录</div>` : `
+      ${rows.length === 0 ? `<div class="empty">${esc(t.noMatchEquip)}</div>` : `
         <div class="table-wrap">
           <table>
-            <thead><tr><th>编号</th><th>名称 / 型号</th><th class="col-hide-sm">类别</th><th>位置 · 负责人</th><th>状态</th><th>下次定期动作</th><th>操作</th></tr></thead>
+            <thead><tr><th>${esc(t.thId)}</th><th>${esc(t.thEquipModel)}</th><th class="col-hide-sm">${esc(t.thCategory)}</th><th>${esc(t.thLocOwner)}</th><th>${esc(t.thStatus)}</th><th>${esc(t.thNextAction)}</th><th>${esc(t.thAction)}</th></tr></thead>
             <tbody>
               ${rows.map((r) => {
                 const stClass = r.in_repair ? "badge-warn" : (r.retired ? "badge-neutral" : "badge-ok");
@@ -1366,9 +1618,13 @@
                   : r.next_actions.map((a) =>
                       `<span class="badge ${a.due ? "badge-danger" : "badge-neutral"}" style="margin:1px 4px 1px 0;">${esc(a.column)}: ${esc(a.value)}</span>`
                     ).join("");
-                const prompt = r.has_due
-                  ? `设备「${r.name}」（${r.id}）有到期的定期动作，请按 lab-ops 规则向我确认是否已完成并准备更新日期与变更记录。`
-                  : `请按 lab-ops 查看设备「${r.name}」（${r.id}）的台账信息与建议维护周期。`;
+                const prompt = isEn
+                  ? (r.has_due
+                      ? `Instrument '${r.name}' (${r.id}) has an overdue maintenance/calibration item. Confirm completion with me before updating dates and Change Log.`
+                      : `Show ledger details and suggested maintenance interval for '${r.name}' (${r.id}).`)
+                  : (r.has_due
+                      ? `设备「${r.name}」（${r.id}）有到期的定期动作，请按 lab-ops 规则向我确认是否已完成并准备更新日期与变更记录。`
+                      : `请按 lab-ops 查看设备「${r.name}」（${r.id}）的台账信息与建议维护周期。`);
                 return `<tr>
                   <td><code>${esc(r.id)}</code></td>
                   <td>
@@ -1391,6 +1647,8 @@
   }
 
   function renderProtocolCard(r, opts) {
+    const t = tr();
+    const isEn = uiLang() === "en";
     const options = opts || {};
     const hasErr = r.errors && r.errors.length > 0;
     const rawWarns = Array.isArray(r.warning_items) && r.warning_items.length
@@ -1400,29 +1658,29 @@
     const warnExpanded = !collapsedProtoWarn[r.path];
 
     const checkBadge = hasErr
-      ? `<span class="badge badge-danger">${r.errors.length} 个错误</span>`
+      ? `<span class="badge badge-danger">${esc(t.nErrors(r.errors.length))}</span>`
       : (warnItems.length
-          ? `<button type="button" class="badge badge-warn badge-btn" data-toggle-proto-warn="${esc(r.path)}" title="点击展开或收起提示位置与操作指引">通过 · ${warnItems.length} 项可完善 ${warnExpanded ? "▾" : "▸"}</button>`
+          ? `<button type="button" class="badge badge-warn badge-btn" data-toggle-proto-warn="${esc(r.path)}" title="${esc(t.warnToggleTitle)}">${esc(t.nImprove(warnItems.length, warnExpanded))}</button>`
           : `<span class="badge badge-ok">OK</span>`);
-    const revPrompt = `请按 lab-ops 组内标准改版规则（先跑 lab_guard 与 lab_protocol.py revise 归档旧版，再修改正文并跑 check）帮我修订「${r.title}」（${r.path}），先问我本次要改什么与原因。`;
+    const revPrompt = isEn
+      ? `Using lab-ops, revise Group Protocol '${r.title}' (${r.path}) — run lab_guard.py and lab_protocol.py revise to archive the previous version first. Ask me what changed and why.`
+      : `请按 lab-ops 组内标准改版规则（先跑 lab_guard 与 lab_protocol.py revise 归档旧版，再修改正文并跑 check）帮我修订「${r.title}」（${r.path}），先问我本次要改什么与原因。`;
 
-    const globalTipLine = hasChatBridge()
-      ? ""
-      : `<div class="global-hint">全页模式无绑定对话：点「复制给助手的指令」后粘贴到任意聊天框，助手会先预览并经你确认后再修改。</div>`;
+    const globalTipLine = hasChatBridge() ? "" : `<div class="global-hint">${esc(t.globalHint)}</div>`;
 
     const warnBoxHtml = (warnItems.length && warnExpanded) ? `
       <div class="warn-box">
         ${warnItems.map((wi) => `
           <div class="warn-row">
             <div class="item-body">
-              <div><strong>提示：</strong>${esc(wi.text)}</div>
-              <div class="tip-meta"><strong>指向：</strong>${esc(wi.location)}</div>
-              <div class="tip-meta"><strong>操作：</strong>${esc(wi.how_to)}</div>
+              <div><strong>${esc(t.noteLabel)}</strong>${esc(wi.text)}</div>
+              <div class="tip-meta"><strong>${esc(t.whereLabel)}</strong>${esc(wi.location)}</div>
+              <div class="tip-meta"><strong>${esc(t.howLabel)}</strong>${esc(wi.how_to)}</div>
             </div>
             <div class="item-actions">
               ${actionButtonsHtml(wi.prompt, wi.action_label, {
                 fileUri: r.file_uri,
-                fileLabel: "打开源文件",
+                fileLabel: t.openSource,
                 warn: true,
                 primaryLabel: wi.action_label
               })}
@@ -1452,12 +1710,12 @@
               <span class="badge badge-neutral">${esc(r.date)}</span>
               ${checkBadge}
             </div>
-            <div style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;"><code>${esc(r.path)}</code> · 适用范围：${esc(r.scope)}</div>
-            <div style="margin-top:6px;"><strong>一句话标准：</strong>${esc(r.one_line)}</div>
-            ${hasErr ? `<div style="margin-top:6px;color:var(--danger);font-size:12px;">错误：${esc(r.errors.join("；"))}</div>` : ""}
+            <div style="font-size:11.5px;color:var(--text-tertiary);margin-top:2px;"><code>${esc(r.path)}</code> · ${esc(t.scopeLabel)}${esc(r.scope)}</div>
+            <div style="margin-top:6px;"><strong>${esc(t.oneLineLabel)}</strong>${esc(r.one_line)}</div>
+            ${hasErr ? `<div style="margin-top:6px;color:var(--danger);font-size:12px;">${esc(t.errorLabel)}${esc(r.errors.join(isEn ? "; " : "；"))}</div>` : ""}
           </div>
           <div class="item-actions">
-            ${actionButtonsHtml(revPrompt, r.title, { fileUri: r.file_uri, fileLabel: "源文件", primaryLabel: "改版" })}
+            ${actionButtonsHtml(revPrompt, r.title, { fileUri: r.file_uri, fileLabel: t.sourceShort, primaryLabel: t.reviseLabel })}
           </div>
         </div>
         ${warnBoxHtml}
@@ -1466,6 +1724,8 @@
   }
 
   function renderProtocols() {
+    const t = tr();
+    const isEn = uiLang() === "en";
     const proto = snapshot.protocols;
     const allRows = proto.rows || [];
     const seriesList = Array.isArray(proto.series) ? proto.series : [];
@@ -1477,12 +1737,16 @@
       return `${r.title} ${r.path} ${r.scope} ${r.one_line} ${r.version} ${r.series || ""} ${r.stage || ""}`.toLowerCase().includes(q);
     };
 
-    const newPrompt = "我们接下来讨论一项组内通用实验或写作规范；讨论定稿后请按 lab-ops 组内标准 Protocol 固定模板成文并归档。";
-    const newSeriesPrompt = "请帮我在 lab-ops 组内标准下新建一个协议系列（先询问我系列名、覆盖范围及包含哪些子 Protocol，再跑 lab_guard.py 和 lab_protocol.py series new）。";
+    const newPrompt = isEn
+      ? "We are about to finalize a shared lab workflow. Once settled, turn it into a versioned Group Protocol using `lab_protocol.py new --lang en` and file it."
+      : "我们接下来讨论一项组内通用实验或写作规范；讨论定稿后请按 lab-ops 组内标准 Protocol 固定模板成文并归档。";
+    const newSeriesPrompt = isEn
+      ? "Create a new Protocol Series under lab-ops Group Protocols (ask me for the series name, scope, and member Protocols first, then run lab_guard.py and `lab_protocol.py series new --lang en`)."
+      : "请帮我在 lab-ops 组内标准下新建一个协议系列（先询问我系列名、覆盖范围及包含哪些子 Protocol，再跑 lab_guard.py 和 lab_protocol.py series new）。";
 
     let chipsHtml = "";
     if (seriesList.length > 0) {
-      const allChip = `<button class="chip ${filters.protoSeries === "all" ? "active" : ""}" data-proto-series="all">全部 (${allRows.length})</button>`;
+      const allChip = `<button class="chip ${filters.protoSeries === "all" ? "active" : ""}" data-proto-series="all">${esc(t.allLabel(allRows.length))}</button>`;
       const sChips = seriesList.map((s) => {
         const hasErr = (s.errors && s.errors.length) || (s.rows || []).some((r) => r.errors && r.errors.length);
         const hasWarn = (s.warnings && s.warnings.length) || (s.rows || []).some((r) => r.warnings && r.warnings.length);
@@ -1490,14 +1754,14 @@
         return `<button class="chip ${filters.protoSeries === s.name ? "active" : ""}" data-proto-series="${esc(s.name)}">${dot}${esc(s.name)} (${(s.rows || []).length})</button>`;
       }).join("");
       const stChip = standaloneRows.length
-        ? `<button class="chip ${filters.protoSeries === "__standalone__" ? "active" : ""}" data-proto-series="__standalone__">独立标准 (${standaloneRows.length})</button>`
+        ? `<button class="chip ${filters.protoSeries === "__standalone__" ? "active" : ""}" data-proto-series="__standalone__">${esc(t.standaloneLabel(standaloneRows.length))}</button>`
         : "";
       chipsHtml = `<div class="series-chips">${allChip}${sChips}${stChip}</div>`;
     }
 
     let bodyHtml = "";
     if (allRows.length === 0 && seriesList.length === 0) {
-      bodyHtml = `<div class="empty">当前没有现行组内标准 Protocol（在对话中说「把刚才讨论写成 protocol 并归档」即可按固定模板创建）</div>`;
+      bodyHtml = `<div class="empty">${esc(t.protoEmpty)}</div>`;
     } else if (filters.protoView === "flat" || seriesList.length === 0) {
       const filtered = allRows.filter((r) => {
         if (filters.protoSeries === "__standalone__" && r.series) return false;
@@ -1505,7 +1769,7 @@
         return matchesQuery(r);
       });
       bodyHtml = filtered.length === 0
-        ? `<div class="empty">没有匹配的组内标准</div>`
+        ? `<div class="empty">${esc(t.noMatchProto)}</div>`
         : filtered.map((r) => renderProtocolCard(r, { showSeriesBadge: true })).join("");
     } else {
       const blocks = [];
@@ -1520,23 +1784,29 @@
         const totalErr = (s.errors ? s.errors.length : 0) + memberErrCount;
         const totalWarn = (s.warnings ? s.warnings.length : 0) + (s.rows || []).reduce((acc, r) => acc + (r.warnings ? r.warnings.length : 0), 0);
         const sBadge = totalErr > 0
-          ? `<span class="badge badge-danger">${totalErr} 个错误</span>`
+          ? `<span class="badge badge-danger">${esc(t.nErrors(totalErr))}</span>`
           : (totalWarn > 0
-              ? `<button type="button" class="badge badge-warn badge-btn" data-expand-series="${esc(s.name)}" title="点击展开本系列查看具体提示">需关注 · ${totalWarn} 提示</button>`
+              ? `<button type="button" class="badge badge-warn badge-btn" data-expand-series="${esc(s.name)}">${esc(t.seriesAttention(totalWarn))}</button>`
               : `<span class="badge badge-ok">OK</span>`);
         const docBadge = s.has_doc
-          ? `<span class="badge badge-info">说明 ${esc(s.version)}</span>`
-          : `<span class="badge badge-neutral">未建系列说明</span>`;
-        const addInSeriesPrompt = `请按 lab-ops 在「${s.name}」系列下新建一份组内标准 Protocol（使用 --category "${s.name}"，先跑 lab_guard.py 并确认名称与主题）。`;
-        const genDocPrompt = `请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py series new --name "${s.name}" 为系列「${s.name}」生成系列说明文档（自动收录现有 Protocol 并统一顺序）。`;
+          ? `<span class="badge badge-info">${esc(t.docTag(s.version))}</span>`
+          : `<span class="badge badge-neutral">${esc(t.noSeriesDoc)}</span>`;
+        const addInSeriesPrompt = isEn
+          ? `Create a new Group Protocol inside series '${s.name}' (use --category "${s.name}" --lang en; run lab_guard.py first and confirm the title).`
+          : `请按 lab-ops 在「${s.name}」系列下新建一份组内标准 Protocol（使用 --category "${s.name}"，先跑 lab_guard.py 并确认名称与主题）。`;
+        const genDocPrompt = isEn
+          ? `Run lab_guard.py first, then run \`lab_protocol.py series new --name "${s.name}" --lang en\` to create the series guide indexing existing Protocols.`
+          : `请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py series new --name "${s.name}" 为系列「${s.name}」生成系列说明文档（自动收录现有 Protocol 并统一顺序）。`;
 
         const notices = [];
         for (const err of (s.errors || [])) {
-          const fixPrompt = `请按 lab-ops 先跑 lab_guard.py，核对系列说明文档「${s.doc_path}」中的幽灵引用，经我确认后修正：${err}`;
+          const fixPrompt = isEn
+            ? `Run lab_guard.py and fix the missing Protocol reference in '${s.doc_path}' after my confirmation: ${err}`
+            : `请按 lab-ops 先跑 lab_guard.py，核对系列说明文档「${s.doc_path}」中的幽灵引用，经我确认后修正：${err}`;
           notices.push(`
             <div class="series-notice series-notice-danger">
-              <div class="item-body"><strong>错误：</strong>${esc(err)}</div>
-              <div class="item-actions">${actionButtonsHtml(fixPrompt, "修正系列说明", { primaryLabel: "修正引用" })}</div>
+              <div class="item-body"><strong>${esc(t.errorLabel)}</strong>${esc(err)}</div>
+              <div class="item-actions">${actionButtonsHtml(fixPrompt, t.seriesFixRef, { primaryLabel: t.seriesFixRef })}</div>
             </div>
           `);
         }
@@ -1544,21 +1814,23 @@
           const isMissingDoc = !s.has_doc;
           const wPrompt = isMissingDoc
             ? genDocPrompt
-            : `请按 lab-ops 先跑 lab_guard.py，将新增的组内标准同步登记到系列说明文档「${s.doc_path}」的目录表与变更记录中，确认后写入：${warn}`;
+            : (isEn
+                ? `Run lab_guard.py and add the unlisted Protocol to '${s.doc_path}' and its Change Log after confirmation: ${warn}`
+                : `请按 lab-ops 先跑 lab_guard.py，将新增的组内标准同步登记到系列说明文档「${s.doc_path}」的目录表与变更记录中，确认后写入：${warn}`);
           notices.push(`
             <div class="series-notice series-notice-warn">
-              <div class="item-body"><strong>提示：</strong>${esc(warn)}</div>
-              <div class="item-actions">${actionButtonsHtml(wPrompt, isMissingDoc ? "生成系列说明" : "同步系列说明", {
+              <div class="item-body"><strong>${esc(t.noteLabel)}</strong>${esc(warn)}</div>
+              <div class="item-actions">${actionButtonsHtml(wPrompt, isMissingDoc ? t.seriesGenDoc : t.seriesSyncDoc, {
                 warn: true,
-                primaryLabel: isMissingDoc ? "生成说明" : "同步说明"
+                primaryLabel: isMissingDoc ? t.seriesGenDoc : t.seriesSyncDoc
               })}</div>
             </div>
           `);
         }
 
         const headActions = s.has_doc
-          ? actionButtonsHtml(addInSeriesPrompt, `${s.name}新建`, { fileUri: s.doc_uri, fileLabel: "系列说明", primaryLabel: "本系列新建" })
-          : actionButtonsHtml(genDocPrompt, "生成系列说明", { warn: true, primaryLabel: "生成说明" });
+          ? actionButtonsHtml(addInSeriesPrompt, t.seriesAdd, { fileUri: s.doc_uri, fileLabel: t.seriesDocShort, primaryLabel: t.seriesAdd })
+          : actionButtonsHtml(genDocPrompt, t.seriesGenDoc, { warn: true, primaryLabel: t.seriesGenDoc });
 
         blocks.push(`
           <div class="series-group ${isCollapsed ? "collapsed" : ""}">
@@ -1570,7 +1842,7 @@
                     <span>${esc(s.title)}</span>
                   </button>
                   ${s.title !== s.name ? `<span class="badge badge-neutral">${esc(s.name)}</span>` : ""}
-                  <span class="badge badge-neutral">${(s.rows || []).length} 份</span>
+                  <span class="badge badge-neutral">${esc(t.nCount((s.rows || []).length))}</span>
                   ${docBadge}
                   ${sBadge}
                 </div>
@@ -1580,7 +1852,7 @@
             </div>
             ${notices.join("")}
             ${isCollapsed ? "" : `<div class="series-body">
-              ${sRows.length ? sRows.map((r) => renderProtocolCard(r)).join("") : `<div class="empty" style="margin-bottom:10px;">本系列暂无匹配的 Protocol</div>`}
+              ${sRows.length ? sRows.map((r) => renderProtocolCard(r)).join("") : `<div class="empty" style="margin-bottom:10px;">${esc(t.seriesNoMatch)}</div>`}
             </div>`}
           </div>
         `);
@@ -1598,11 +1870,9 @@
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <button class="series-toggle" data-toggle-series="${stKey}">
                       <span>${stCollapsed ? "▸" : "▾"}</span>
-                      <span>独立标准</span>
+                      <span>${esc(t.standaloneLabel(stFiltered.length))}</span>
                     </button>
-                    <span class="badge badge-neutral">${stFiltered.length} 份</span>
                   </div>
-                  <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">未归入系列的单份组内通用标准</div>
                 </div>
               </div>
               ${stCollapsed ? "" : `<div class="series-body">${stFiltered.map((r) => renderProtocolCard(r)).join("")}</div>`}
@@ -1611,62 +1881,62 @@
         }
       }
 
-      bodyHtml = blocks.length ? blocks.join("") : `<div class="empty">没有匹配的协议系列或组内标准</div>`;
+      bodyHtml = blocks.length ? blocks.join("") : `<div class="empty">${esc(t.noMatchProto)}</div>`;
     }
 
     return `
       <div class="filter-bar">
-        <input class="input" data-filter="protoSearch" placeholder="搜索系列 / 标题 / 适用范围 / 一句话标准…" value="${esc(filters.protoSearch)}" style="min-width:190px;flex:1;">
-        ${seriesList.length > 0 ? `<button class="btn" id="btn-toggle-proto-view">${filters.protoView === "series" ? "平铺视图" : "分组视图"}</button>` : ""}
-        ${hasActiveFilters("protocols") ? `<button class="btn btn-ghost" data-reset-tab="protocols">重置筛选</button>` : ""}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${actionButtonsHtml(newSeriesPrompt, "新建系列", { primaryLabel: "新建系列" })}
-          ${actionButtonsHtml(newPrompt, "新建组内标准", { primaryLabel: "新建标准" })}
-        </div>
+        <input class="input" data-filter="protoSearch" placeholder="${esc(t.protoSearch)}" style="min-width:210px;flex:1;" value="${esc(filters.protoSearch)}">
+        ${hasActiveFilters("protocols") ? `<button class="btn btn-ghost" data-reset-tab="protocols">${esc(t.resetFilters)}</button>` : ""}
+        ${seriesList.length > 0 ? `<button class="btn" id="btn-toggle-proto-view">${esc(filters.protoView === "series" ? t.flatView : t.seriesView)}</button>` : ""}
+        ${actionButtonsHtml(newSeriesPrompt, t.newSeries, { primaryLabel: t.newSeries })}
+        ${actionButtonsHtml(newPrompt, t.newProtocol, { primaryLabel: t.newProtocol })}
       </div>
       ${chipsHtml}
-      <div style="font-size:11.5px;color:var(--text-tertiary);margin-bottom:8px;">目录：<code>${esc(proto.dir)}</code> · 排序优先级：系列说明目录表 &gt; 文件内序号 &gt; 编号前缀</div>
+      <div style="font-size:11.5px;color:var(--text-tertiary);margin-bottom:8px;">
+        ${esc(t.protoDirHint(proto.dir))}
+      </div>
       ${bodyHtml}
     `;
   }
 
   function render() {
-    const root = document.getElementById("app");
-    if (!snapshot) {
-      root.innerHTML = `<div class="empty">正在读取本地实验室记录…</div>`;
-      return;
-    }
+    if (!snapshot) return;
     if (!snapshot.configured) {
       renderUnconfigured();
       return;
     }
 
+    const t = tr();
+    const lang = uiLang();
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    const root = document.getElementById("app");
     const meta = snapshot.meta;
     const c = snapshot.counts;
 
     let topBadgeClass = "badge-ok";
-    let topBadgeText = "五套自洽";
+    let topBadgeText = t.allConsistent;
     let ovPillClass = "tab-count tab-count-ok";
-    let ovPillText = "OK";
+    let ovPillText = t.ovOk;
     if (c.problems > 0) {
       topBadgeClass = "badge-danger";
-      topBadgeText = `${c.problems} 项待处理`;
+      topBadgeText = t.nPending(c.problems);
       ovPillClass = "tab-count tab-count-danger";
-      ovPillText = `${c.problems} 待办`;
+      ovPillText = t.ovTodo(c.problems);
     } else if (c.tips > 0) {
       topBadgeClass = "badge-warn";
-      topBadgeText = `无阻塞 · ${c.tips} 项提示`;
+      topBadgeText = t.noBlockersTips(c.tips);
       ovPillClass = "tab-count tab-count-warn";
-      ovPillText = `${c.tips} 提示`;
+      ovPillText = t.ovTips(c.tips);
     }
 
     const tabDefs = [
-      { id: "overview", label: "体检总览", count: ovPillText, cls: ovPillClass },
-      { id: "people", label: "人 · 成员", count: c.students, cls: "tab-count" },
-      { id: "projects", label: "事 · 课题", count: c.projects, cls: "tab-count" },
-      { id: "ideas", label: "思 · 灵感", count: c.ideas_pending, cls: "tab-count" },
-      { id: "equipment", label: "器 · 设备", count: c.equipment_total, cls: "tab-count" },
-      { id: "protocols", label: "规 · 组内标准", count: c.protocols, cls: "tab-count" }
+      { id: "overview", label: t.tabs.overview, count: ovPillText, cls: ovPillClass },
+      { id: "people", label: t.tabs.people, count: c.students, cls: "tab-count" },
+      { id: "projects", label: t.tabs.projects, count: c.projects, cls: "tab-count" },
+      { id: "ideas", label: t.tabs.ideas, count: c.ideas_pending, cls: "tab-count" },
+      { id: "equipment", label: t.tabs.equipment, count: c.equipment_total, cls: "tab-count" },
+      { id: "protocols", label: t.tabs.protocols, count: c.protocols, cls: "tab-count" }
     ];
 
     let bodyHtml = "";
@@ -1678,86 +1948,45 @@
     else bodyHtml = renderOverview();
 
     const topBadgeHtml = (c.problems === 0 && c.tips > 0)
-      ? `<button type="button" class="badge ${topBadgeClass} badge-btn" data-focus-tips="1" title="点击跳到总览并展开提示">${esc(topBadgeText)}</button>`
+      ? `<button type="button" class="badge ${topBadgeClass} badge-btn" data-focus-tips="1" title="${esc(t.focusTipsTitle)}">${esc(topBadgeText)}</button>`
       : `<span class="badge ${topBadgeClass}">${esc(topBadgeText)}</span>`;
 
     root.innerHTML = `
       <div class="topbar">
         <div class="brand">
-          <div class="logo-dot" aria-hidden="true">
-            <svg width="32" height="32" viewBox="0 0 512 512" role="img" aria-label="lab-ops">
-              <defs>
-                <linearGradient id="bgmark" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#122a32"/><stop offset="1" stop-color="#0d2027"/>
-                </linearGradient>
-                <radialGradient id="glowAmark" cx="0.84" cy="0.08" r="0.62">
-                  <stop offset="0" stop-color="#d5ae70" stop-opacity=".30"/><stop offset="1" stop-color="#d5ae70" stop-opacity="0"/>
-                </radialGradient>
-                <radialGradient id="glowBmark" cx="0.98" cy="1.03" r="0.55">
-                  <stop offset="0" stop-color="#c97548" stop-opacity=".26"/><stop offset="1" stop-color="#c97548" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="goldSpinemark" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#f0cf9a"/><stop offset="1" stop-color="#c99559"/>
-                </linearGradient>
-                <linearGradient id="shelfmark" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0" stop-color="#d5ae70" stop-opacity=".45"/><stop offset=".5" stop-color="#d5ae70"/><stop offset="1" stop-color="#d5ae70" stop-opacity=".45"/>
-                </linearGradient>
-                <radialGradient id="grainmark" cx="0.5" cy="0.5" r="0.5">
-                  <stop offset="0" stop-color="#f2e8d2" stop-opacity=".85"/><stop offset="1" stop-color="#f2e8d2" stop-opacity="0"/>
-                </radialGradient>
-                <pattern id="dotsmark" patternUnits="userSpaceOnUse" width="26" height="26">
-                  <circle cx="2" cy="2" r="1.5" fill="url(#grainmark)" opacity=".15"/>
-                </pattern>
-              </defs>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgmark)"/>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#dotsmark)"/>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowAmark)"/>
-              <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#glowBmark)"/>
-              <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" stroke="#f6f0e2" stroke-opacity=".09" stroke-width="3"/>
-              <rect x="75.0" y="386" width="332.0" height="8" rx="4" fill="url(#shelfmark)"/>
-              <path d="M101.0 366.0 V201.0 A13 13 0 0 1 114.0 188.0 H134.0 A13 13 0 0 1 147.0 201.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="113.0" y="211.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M167.0 366.0 V167.0 A13 13 0 0 1 180.0 154.0 H200.0 A13 13 0 0 1 213.0 167.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="179.0" y="177.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M233.0 366.0 V135.0 A13 13 0 0 1 246.0 122.0 H266.0 A13 13 0 0 1 279.0 135.0 V366.0 Z" fill="url(#goldSpinemark)"/>
-              <rect x="245.0" y="145.0" width="22" height="5" rx="2.5" fill="#122a32" opacity=".50"/>
-              <path d="M299.0 366.0 V183.0 A13 13 0 0 1 312.0 170.0 H332.0 A13 13 0 0 1 345.0 183.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="311.0" y="193.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M365.0 366.0 V219.0 A13 13 0 0 1 378.0 206.0 H398.0 A13 13 0 0 1 411.0 219.0 V366.0 Z" fill="#f6f0e2"/>
-              <rect x="377.0" y="229.0" width="22" height="5" rx="2.5" fill="#c99559" opacity=".85"/>
-              <path d="M246.0 114.0 Q246.0 110.0 250.0 110.0 H262.0 Q266.0 110.0 266.0 114.0 V260.0 L256.0 245.0 L246.0 260.0 Z" fill="#c97548"/>
-              <path d="M261.5 118.0 V242.0" stroke="#e09667" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>
-              <circle cx="437.0" cy="390.0" r="29" fill="url(#goldSpinemark)"/>
-              <path d="M425.0 391.0 l8 9 l16 -18" fill="none" stroke="#122a32" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
+          <div class="logo-dot" aria-hidden="true">${logoSvgHtml()}</div>
           <div class="title-wrap">
             <div class="title-row">
-              <h1 class="title">Lab Ops 实验室看板</h1>
+              <h1 class="title">${esc(t.appTitle)}</h1>
               ${topBadgeHtml}
-              <span class="badge badge-neutral">协作: ${esc(meta.collaboration_mode)}</span>
-              <span class="badge badge-neutral">只读</span>
+              <span class="badge badge-neutral">${esc(t.collabLabel)} ${esc(meta.collaboration_mode)}</span>
+              <span class="badge badge-neutral">${esc(t.readOnly)}</span>
             </div>
-            <div class="subtitle" title="${esc(meta.root)}">根目录：${esc(meta.root)} · 口径 ${esc(meta.as_of)}（学年 ${esc(meta.school_year)}）</div>
+            <div class="subtitle" title="${esc(meta.root)}">${esc(t.rootLabel)}${esc(meta.root)} · ${esc(t.asOfLabel)} ${esc(meta.as_of)} (${esc(t.ayLabel)} ${esc(meta.school_year)})</div>
           </div>
         </div>
         <div class="controls">
-          <button class="btn" id="btn-toggle-drawer">目录 / 口径</button>
-          <button class="btn btn-primary" id="btn-refresh">刷新</button>
+          <button class="btn" id="btn-toggle-drawer">${esc(t.drawerBtn)}</button>
+          <button class="btn btn-primary" id="btn-refresh">${esc(t.refreshBtn)}</button>
         </div>
       </div>
 
       <div class="config-drawer ${drawerOpen ? "open" : ""}" id="config-drawer">
-        <input id="cfg-input" class="input" style="min-width:200px;flex:1;" placeholder="切换实验室目录或 lab.config.json（留空按默认查找）" value="${esc(currentConfigPath)}">
-        <input id="asof-input" class="input" style="width:120px;" placeholder="口径 YYYY-MM" value="${esc(currentAsOf)}">
-        <button class="btn btn-primary" id="btn-apply-cfg">应用并重算</button>
+        <input id="cfg-input" class="input" style="min-width:200px;flex:1;" placeholder="${esc(t.cfgPlaceholder)}" value="${esc(currentConfigPath)}">
+        <input id="asof-input" class="input" style="width:120px;" placeholder="${esc(t.asOfPlaceholder)}" value="${esc(currentAsOf)}">
+        <select id="lang-select" class="input" aria-label="Language">
+          <option value="auto" ${langPref === "auto" ? "selected" : ""}>${esc(t.langAuto)}</option>
+          <option value="en" ${langPref === "en" ? "selected" : ""}>${esc(t.langEn)}</option>
+          <option value="zh" ${langPref === "zh" ? "selected" : ""}>${esc(t.langZh)}</option>
+        </select>
+        <button class="btn btn-primary" id="btn-apply-cfg">${esc(t.applyBtn)}</button>
       </div>
 
       <div class="tabs">
-        ${tabDefs.map((t) => `
-          <button class="tab ${activeTab === t.id ? "active" : ""}" data-tab="${t.id}">
-            ${esc(t.label)}
-            <span class="${t.cls}">${esc(t.count)}</span>
+        ${tabDefs.map((tb) => `
+          <button class="tab ${activeTab === tb.id ? "active" : ""}" data-tab="${tb.id}">
+            ${esc(tb.label)}
+            <span class="${tb.cls}">${esc(tb.count)}</span>
           </button>
         `).join("")}
       </div>
@@ -1771,32 +2000,24 @@
   function bindCommonEvents() {
     const root = document.getElementById("app");
     root.querySelectorAll("[data-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeTab = btn.getAttribute("data-tab");
-        render();
-      });
+      btn.addEventListener("click", () => { activeTab = btn.getAttribute("data-tab"); render(); });
     });
     root.querySelectorAll("[data-goto-tab]").forEach((card) => {
-      card.addEventListener("click", () => {
-        activeTab = card.getAttribute("data-goto-tab");
-        render();
-      });
+      card.addEventListener("click", () => { activeTab = card.getAttribute("data-goto-tab"); render(); });
     });
     root.querySelectorAll("[data-reset-tab]").forEach((btn) => {
       btn.addEventListener("click", () => resetTabFilters(btn.getAttribute("data-reset-tab")));
     });
     root.querySelectorAll("[data-action='prompt']").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const text = decodeURIComponent(btn.getAttribute("data-prompt") || "");
-        const label = decodeURIComponent(btn.getAttribute("data-label") || "Lab Ops");
-        sendPromptToChat(text, label);
+        sendPromptToChat(
+          decodeURIComponent(btn.getAttribute("data-prompt") || ""),
+          decodeURIComponent(btn.getAttribute("data-label") || "Lab Ops")
+        );
       });
     });
     root.querySelectorAll("[data-action='copy']").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const text = decodeURIComponent(btn.getAttribute("data-prompt") || "");
-        copyText(text);
-      });
+      btn.addEventListener("click", () => copyText(decodeURIComponent(btn.getAttribute("data-prompt") || "")));
     });
     root.querySelectorAll("[data-open-uri]").forEach((btn) => {
       btn.addEventListener("click", () => openSourceFile(btn.getAttribute("data-open-uri")));
@@ -1816,6 +2037,25 @@
       });
     });
 
+    const btnOnboardLang = document.getElementById("btn-onboard-lang");
+    if (btnOnboardLang) {
+      btnOnboardLang.addEventListener("click", () => {
+        const next = btnOnboardLang.getAttribute("data-set-lang");
+        saveLangPref(next);
+        if (snapshot) snapshot.ui_lang = next;
+        refreshSnapshot(undefined, undefined, next);
+        render();
+      });
+    }
+
+    const langSelect = document.getElementById("lang-select");
+    if (langSelect) {
+      langSelect.addEventListener("change", () => {
+        saveLangPref(langSelect.value);
+        refreshSnapshot(undefined, undefined, langSelect.value);
+      });
+    }
+
     const btnToggleTips = document.getElementById("btn-toggle-tips");
     if (btnToggleTips) {
       btnToggleTips.addEventListener("click", () => {
@@ -1827,12 +2067,8 @@
     }
 
     root.querySelectorAll("[data-proto-series]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        filters.protoSeries = btn.getAttribute("data-proto-series");
-        render();
-      });
+      btn.addEventListener("click", () => { filters.protoSeries = btn.getAttribute("data-proto-series"); render(); });
     });
-
     root.querySelectorAll("[data-toggle-series]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.getAttribute("data-toggle-series");
@@ -1840,7 +2076,6 @@
         render();
       });
     });
-
     root.querySelectorAll("[data-toggle-proto-warn]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.getAttribute("data-toggle-proto-warn");
@@ -1848,21 +2083,11 @@
         render();
       });
     });
-
     root.querySelectorAll("[data-expand-series]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-expand-series");
-        collapsedSeries[key] = false;
-        render();
-      });
+      btn.addEventListener("click", () => { collapsedSeries[btn.getAttribute("data-expand-series")] = false; render(); });
     });
-
     root.querySelectorAll("[data-focus-tips]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeTab = "overview";
-        tipsCollapsed = false;
-        render();
-      });
+      btn.addEventListener("click", () => { activeTab = "overview"; tipsCollapsed = false; render(); });
     });
 
     const btnProtoView = document.getElementById("btn-toggle-proto-view");
@@ -1877,27 +2102,23 @@
     if (btnRefresh) btnRefresh.addEventListener("click", () => refreshSnapshot());
 
     const btnDrawer = document.getElementById("btn-toggle-drawer");
-    if (btnDrawer) {
-      btnDrawer.addEventListener("click", () => {
-        drawerOpen = !drawerOpen;
-        render();
-      });
-    }
+    if (btnDrawer) btnDrawer.addEventListener("click", () => { drawerOpen = !drawerOpen; render(); });
 
     const btnApply = document.getElementById("btn-apply-cfg");
     if (btnApply) {
       btnApply.addEventListener("click", () => {
         const cVal = (document.getElementById("cfg-input") || {}).value || "";
         const aVal = (document.getElementById("asof-input") || {}).value || "";
-        refreshSnapshot(cVal, aVal);
+        const lVal = (document.getElementById("lang-select") || {}).value || langPref;
+        saveLangPref(lVal);
+        refreshSnapshot(cVal, aVal, lVal);
       });
     }
 
     const btnLoadCfg = document.getElementById("btn-load-cfg");
     if (btnLoadCfg) {
       btnLoadCfg.addEventListener("click", () => {
-        const cVal = (document.getElementById("cfg-input") || {}).value || "";
-        refreshSnapshot(cVal, "");
+        refreshSnapshot((document.getElementById("cfg-input") || {}).value || "", "");
       });
     }
   }
@@ -1939,7 +2160,7 @@
     } catch (_err) {
       const root = document.getElementById("app");
       if (root && !gotInitialData) {
-        root.innerHTML = `<div class="empty">Lab Ops 只读看板（离线 MCP App）：请在支持 MCP Apps 的宿主面板（如 Google Antigravity 侧边栏 / 全页 Lab Ops）中打开。</div>`;
+        root.innerHTML = `<div class="empty">${esc(tr().offlineFallback)}</div>`;
       }
     }
   }

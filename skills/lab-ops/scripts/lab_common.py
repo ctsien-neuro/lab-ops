@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""lab-ops 共用：配置解析、Markdown 表格解析、人员校验。
+"""lab-ops shared core: config loading, bilingual Markdown table parsing, and roster checks.
 
-其他脚本 import 这里，不要在别处重复实现年级算法——算法一分散就会出现两套口径。
+Other scripts import from here so grade/graduation logic stays single-sourced.
 """
 
 from __future__ import annotations
 
 import json
+import locale
 import os
 import re
 from datetime import date
 from pathlib import Path
+
+SUPPORTED_LANGS = ("zh", "en")
 
 DEFAULT_PATHS = {
     "team": "people/TEAM.md",
@@ -36,20 +39,142 @@ COLLAB_MODES = {
     "field": "字段级：每节标注谁可改（靠标注，脚本只提醒）",
     "pi-only": "只有 PI 写，其他人只读",
 }
+COLLAB_MODES_EN = {
+    "open": "Anyone can edit; log changes",
+    "file": "File-level: proposals and group Protocols are PI-only; project records are student-editable",
+    "field": "Field-level: per-section ownership notes (reminder only)",
+    "pi-only": "PI writes only; others read-only",
+}
 DEFAULT_COLLAB = {"mode": "open"}
 
-PLACEHOLDER = {"（暂无）", "-", "—", "", "待补"}
+DEFAULT_ROLES = {
+    "硕士": {"prefix": "研", "student": True},
+    "博士": {"prefix": "博", "student": True},
+    "博士后": {"student": False},
+    "其他": {"student": False},
+}
+DEFAULT_ROLE = "硕士"
 
+DEFAULT_ROLES_EN = {
+    "Master's": {"prefix": "M", "student": True},
+    "PhD": {"prefix": "PhD ", "student": True},
+    "Postdoc": {"student": False},
+    "Other": {"student": False},
+}
+DEFAULT_ROLE_EN = "Master's"
+
+DEFAULT_VOCAB = {
+    "project_status": ["构思", "在建", "实验", "写作", "暂停", "结题"],
+    "idea": {"pending": "待判", "promoted": "已升格", "dropped": "弃"},
+    "equipment": {"in_use": "在用", "repair": "维修中", "idle": "闲置", "retired": "已报废"},
+}
+DEFAULT_VOCAB_EN = {
+    "project_status": ["Ideation", "Setup", "Experiments", "Writing", "Paused", "Completed"],
+    "idea": {"pending": "Pending", "promoted": "Promoted", "dropped": "Dropped"},
+    "equipment": {"in_use": "In Use", "repair": "In Repair", "idle": "Idle", "retired": "Retired"},
+}
+
+PLACEHOLDER = {
+    "（暂无）",
+    "(None)",
+    "None",
+    "-",
+    "—",
+    "",
+    "待补",
+    "TBD",
+    "N/A",
+    "n/a",
+}
+
+# Bilingual section heading prefixes
+SEC_TEAM = ("名单", "Roster")
+SEC_ALUMNI = ("名录", "Alumni")
+SEC_IDEAS = ("想法", "Ideas")
+SEC_EQUIPMENT = ("台账", "Ledger")
+SEC_PROJECTS_ACTIVE = ("课题一览", "课题", "Active Projects", "Projects")
+SEC_PROJECTS_DONE = ("已结题", "Completed Projects", "Completed")
+
+# Bilingual column alias tuples
+COL_NAME = ("姓名", "Name")
+COL_ROMAN = ("拼音", "Romanized", "Pinyin")
+COL_ABBR = ("缩写", "Initials", "Abbr")
+COL_SURNAME = ("姓氏", "Surname")
+COL_ROLE = ("身份", "Role")
+COL_ENROLL = ("入学", "Enrolled", "Entry")
+COL_PROGRAM = ("学制", "Program", "Duration")
+COL_YEAR = ("年级", "Year")
+COL_EXPECTED_GRAD = ("预计毕业", "Expected Grad", "Expected Graduation")
+COL_GRAD = ("毕业", "Graduated", "Expected Grad")
+COL_DEST = ("毕业去向", "Destination")
 
 SEARCH_ORDER = "命令行 --config → $LAB_CONFIG → 当前目录向上查找 → $DSH_HOME → ~/.dsh"
+SEARCH_ORDER_EN = "CLI --config → $LAB_CONFIG → walk up from cwd → $DSH_HOME → ~/.dsh"
+
+
+def normalize_lang(value: str | None) -> str | None:
+    if not value:
+        return None
+    low = value.strip().lower().replace("_", "-")
+    if low.startswith("zh"):
+        return "zh"
+    if low.startswith("en"):
+        return "en"
+    return None
+
+
+def detect_system_lang() -> str:
+    """Detect preferred CLI language: $LAB_LANG -> $LC_ALL/$LANG -> system locale -> en."""
+    env_lab = normalize_lang(os.environ.get("LAB_LANG"))
+    if env_lab:
+        return env_lab
+    for env_key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        hit = normalize_lang(os.environ.get(env_key))
+        if hit:
+            return hit
+    try:
+        loc_lang, _ = locale.getdefaultlocale()  # noqa: S606
+        hit = normalize_lang(loc_lang)
+        if hit:
+            return hit
+    except Exception:
+        pass
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            # Primary language ID 0x04 = Chinese
+            if (lang_id & 0x3FF) == 0x04:
+                return "zh"
+        except Exception:
+            pass
+    return "en"
+
+
+def collab_desc(mode: str, lang: str = "zh") -> str:
+    if lang == "en":
+        return COLLAB_MODES_EN.get(mode, "unknown")
+    return COLLAB_MODES.get(mode, "未知")
+
+
+def default_roles_for(lang: str) -> tuple[dict, str]:
+    if lang == "en":
+        return {k: dict(v) for k, v in DEFAULT_ROLES_EN.items()}, DEFAULT_ROLE_EN
+    return {k: dict(v) for k, v in DEFAULT_ROLES.items()}, DEFAULT_ROLE
+
+
+def default_vocab_for(lang: str) -> dict:
+    src = DEFAULT_VOCAB_EN if lang == "en" else DEFAULT_VOCAB
+    return {
+        "project_status": list(src["project_status"]),
+        "idea": dict(src["idea"]),
+        "equipment": dict(src["equipment"]),
+    }
 
 
 def find_config(explicit: str | None = None) -> tuple[Path | None, str]:
-    """按「近的优先」找配置，返回 (路径, 来源说明)。
-
-    当前目录向上查找排在 $DSH_HOME 之前：在同一台机器上跑两个实验室时，
-    「我人在哪个实验室目录里」比「机器级的默认配置」更能说明意图。
-    """
+    """Find lab.config.json nearest-first, returning (path, source_label)."""
     if explicit:
         return Path(explicit).expanduser(), "命令行 --config"
     env = os.environ.get("LAB_CONFIG")
@@ -71,9 +196,29 @@ def find_config(explicit: str | None = None) -> tuple[Path | None, str]:
     return None, "（未找到）"
 
 
-def load_config(explicit: str | None = None) -> dict:
+def format_source(source: str, lang: str = "zh") -> str:
+    if lang != "en":
+        return source
+    if source == "命令行 --config":
+        return "CLI --config"
+    if source.startswith("向上查找自 "):
+        return "walked up from " + source[len("向上查找自 "):]
+    if source == "（未找到）":
+        return "(not found)"
+    return source
+
+
+def load_config(explicit: str | None = None, lang_override: str | None = None) -> dict:
+    err_lang = normalize_lang(lang_override) or "zh"
     path, source = find_config(explicit)
     if path is None:
+        if err_lang == "en":
+            raise SystemExit(
+                "lab.config.json not found.\n"
+                f"Search order: {SEARCH_ORDER_EN}\n"
+                "Initialize a new lab -> python scripts/lab_init.py --root <dir> --lang en\n"
+                "Or specify -> --config <path> or set LAB_CONFIG."
+            )
         raise SystemExit(
             "找不到 lab.config.json。\n"
             f"查找顺序：{SEARCH_ORDER}\n"
@@ -81,6 +226,8 @@ def load_config(explicit: str | None = None) -> dict:
             "配置在别处 → 加 --config <路径>，或设置 LAB_CONFIG 环境变量。"
         )
     if not path.exists():
+        if err_lang == "en":
+            raise SystemExit(f"Config path does not exist: {path} (source: {format_source(source, 'en')})")
         raise SystemExit(f"配置指向的路径不存在：{path}（来源：{source}）")
     raw = json.loads(path.read_text(encoding="utf-8"))
     base = path.parent
@@ -93,7 +240,7 @@ def load_config(explicit: str | None = None) -> dict:
         p = Path(value).expanduser()
         paths[key] = p if p.is_absolute() else (root / p).resolve()
 
-    # 向后兼容 v1.x 老配置：未显式填写 group_standards 且默认 protocols/ 尚不存在时，自动识别已有的 实验资源/组内标准
+    # Backward compatibility with v1.x configs that used 实验资源/组内标准
     gs_explicit = "group_standards" in raw_paths
     if not gs_explicit and not paths["group_standards"].is_dir():
         pr = paths["projects_root"]
@@ -107,26 +254,32 @@ def load_config(explicit: str | None = None) -> dict:
             if cand.is_dir():
                 paths["group_standards"] = cand.resolve()
                 break
+
+    # Resolve language: explicit override > config.language > legacy zh default
+    cfg_lang = normalize_lang(raw.get("language")) or "zh"
+    lang = normalize_lang(lang_override) or cfg_lang
+
     academic = {**DEFAULT_ACADEMIC, **raw.get("academic", {})}
     collaboration = {**DEFAULT_COLLAB, **raw.get("collaboration", {})}
     mode = collaboration.get("mode")
     if mode not in COLLAB_MODES:
         collaboration["mode"] = "open"
 
+    fallback_roles, fallback_default_role = default_roles_for(cfg_lang)
     roles = raw.get("roles")
     if not isinstance(roles, dict) or not roles:
-        roles = dict(DEFAULT_ROLES)
-    default_role = raw.get("default_role") or DEFAULT_ROLE
+        roles = fallback_roles
+    default_role = raw.get("default_role") or fallback_default_role
     if default_role not in roles:
         default_role = next(iter(roles))
 
     vocab_raw = raw.get("vocabularies", {})
-    vocab = dict(DEFAULT_VOCAB)
+    vocab = default_vocab_for(cfg_lang)
     if "project_status" in vocab_raw:
         vocab["project_status"] = list(vocab_raw["project_status"])
     for key in ("idea", "equipment"):
         if key in vocab_raw:
-            vocab[key] = {**DEFAULT_VOCAB[key], **vocab_raw[key]}
+            vocab[key] = {**vocab[key], **vocab_raw[key]}
 
     return {
         "config_file": path,
@@ -139,23 +292,27 @@ def load_config(explicit: str | None = None) -> dict:
         "roles": roles,
         "default_role": default_role,
         "vocab": vocab,
+        "language": lang,
         "raw": raw,
     }
 
 
 def _is_h2(line: str) -> bool:
-    """只认二级标题：H1 常是文件标题（「课题索引」），用前缀匹配会误伤。"""
+    """Match H2 headings only so H1 titles do not hijack section lookup."""
     return line.startswith("## ") and not line.startswith("### ")
 
 
 def section_bounds(text: str, sections: tuple[str, ...]) -> tuple[int, int] | None:
-    """返回某个二级小节在行号上的 (起, 止)；找不到返回 None。"""
+    """Return (start, end) line indices for the first matching H2 section (case-insensitive)."""
     lines = text.splitlines()
+    lowered = tuple(s.lower() for s in sections)
     start = None
     for i, line in enumerate(lines):
-        if _is_h2(line) and any(line.lstrip("#").strip().startswith(s) for s in sections):
-            start = i + 1
-            break
+        if _is_h2(line):
+            heading = line.lstrip("#").strip().lower()
+            if any(heading.startswith(s) for s in lowered):
+                start = i + 1
+                break
     if start is None:
         return None
     for j in range(start, len(lines)):
@@ -165,7 +322,6 @@ def section_bounds(text: str, sections: tuple[str, ...]) -> tuple[int, int] | No
 
 
 def _section_lines(text: str, sections: tuple[str, ...] | None) -> list[str]:
-    """取出某个二级小节的行；找不到小节就退回全文（由 lab_check 另行报警）。"""
     if not sections:
         return text.splitlines()
     bounds = section_bounds(text, sections)
@@ -178,18 +334,27 @@ def _section_lines(text: str, sections: tuple[str, ...] | None) -> list[str]:
 def has_section(path: Path, sections: tuple[str, ...]) -> bool:
     if not path.exists():
         return False
+    lowered = tuple(s.lower() for s in sections)
     for line in path.read_text(encoding="utf-8").splitlines():
-        if _is_h2(line) and any(line.lstrip("#").strip().startswith(s) for s in sections):
-            return True
+        if _is_h2(line):
+            heading = line.lstrip("#").strip().lower()
+            if any(heading.startswith(s) for s in lowered):
+                return True
     return False
+
+
+def _header_matches(header: list[str], field: str | tuple[str, ...]) -> bool:
+    aliases = (field,) if isinstance(field, str) else field
+    low_aliases = tuple(a.lower() for a in aliases)
+    return any(any(a in h.lower() for a in low_aliases) for h in header)
 
 
 def table_rows(
     path: Path,
-    required: tuple[str, ...],
+    required: tuple[str | tuple[str, ...], ...],
     section: tuple[str, ...] | None = None,
 ) -> list[dict[str, str]]:
-    """取指定小节里第一张表头含 required 各字段的表格；返回行字典。"""
+    """Extract rows from the first table in `section` whose header matches all `required` fields."""
     if not path.exists():
         return []
     lines = _section_lines(path.read_text(encoding="utf-8"), section)
@@ -212,7 +377,7 @@ def table_rows(
         if len(block) < 2:
             continue
         header = cells(block[0])
-        if not all(any(field in h for h in header) for field in required):
+        if not all(_header_matches(header, field) for field in required):
             continue
         rows = []
         for line in block[2:]:
@@ -225,7 +390,6 @@ def table_rows(
 
 
 def table_header(path: Path, section: tuple[str, ...] | None = None) -> list[str]:
-    """取某小节里第一张表的表头；找不到返回空列表。"""
     if not path.exists():
         return []
     for line in _section_lines(path.read_text(encoding="utf-8"), section):
@@ -235,8 +399,10 @@ def table_header(path: Path, section: tuple[str, ...] | None = None) -> list[str
 
 
 def pick(row: dict[str, str], *prefixes: str) -> str:
+    low_prefixes = tuple(p.lower() for p in prefixes)
     for key, value in row.items():
-        if any(key.startswith(p) for p in prefixes):
+        low_key = key.lower()
+        if any(low_key.startswith(p) for p in low_prefixes):
             return value
     return ""
 
@@ -256,40 +422,31 @@ def months_until(target: tuple[int, int], start: tuple[int, int]) -> int:
     return (target[0] - start[0]) * 12 + (target[1] - start[1])
 
 
-DEFAULT_ROLES = {
-    "硕士": {"prefix": "研", "student": True},
-    "博士": {"prefix": "博", "student": True},
-    "博士后": {"student": False},
-    "其他": {"student": False},
-}
-DEFAULT_ROLE = "硕士"
-
-DEFAULT_VOCAB = {
-    "project_status": ["构思", "在建", "实验", "写作", "暂停", "结题"],
-    "idea": {"pending": "待判", "promoted": "已升格", "dropped": "弃"},
-    "equipment": {"in_use": "在用", "repair": "维修中", "idle": "闲置", "retired": "已报废"},
-}
-
 CN_NUM = "一二三四五六七八九十"
 
 
 def grade_label(prefix: str, idx: int) -> str:
-    """按身份前缀排年级：研一/研二… 或 博一/博二…；序号越界就退回数字。"""
+    """Format year label: M1/PhD 1 for ASCII prefixes, 研一/博一 for CJK prefixes."""
     if idx < 1:
         return "—"
+    if prefix.isascii():
+        return f"{prefix}{idx}"
     return f"{prefix}{CN_NUM[idx - 1]}" if idx <= len(CN_NUM) else f"{prefix}{idx}"
 
 
-def check_people(cfg: dict, as_of: tuple[int, int]) -> dict:
-    """重算年级并找出所有不一致。返回 rows / problems / collisions / counts。"""
+def check_people(cfg: dict, as_of: tuple[int, int], lang: str | None = None) -> dict:
+    """Recompute program years and detect roster inconsistencies."""
+    out_lang = normalize_lang(lang) or cfg.get("language", "zh")
+    is_en = out_lang == "en"
+
     acad = cfg["academic"]
     entry_month = int(acad["entry_month"])
     duration = int(acad["duration_years"])
     phd_years = int(acad.get("phd_years", 4))
     grad_month = int(acad["graduation_month"])
 
-    team = table_rows(cfg["paths"]["team"], ("姓名", "入学", "年级"), ("名单",))
-    alumni = table_rows(cfg["paths"]["alumni"], ("姓名", "毕业"), ("名录",))
+    team = table_rows(cfg["paths"]["team"], (COL_NAME, COL_ENROLL, COL_YEAR), SEC_TEAM)
+    alumni = table_rows(cfg["paths"]["alumni"], (COL_NAME, COL_GRAD), SEC_ALUMNI)
 
     problems: list[str] = []
     rows: list[dict] = []
@@ -298,33 +455,43 @@ def check_people(cfg: dict, as_of: tuple[int, int]) -> dict:
     default_role = cfg.get("default_role") or DEFAULT_ROLE
 
     for row in team:
-        name = pick(row, "姓名")
-        enroll = parse_month(pick(row, "入学"))
-        stored = pick(row, "年级")
-        grad = parse_month(pick(row, "预计毕业"))
-        role_raw = pick(row, "身份") or default_role
+        name = pick(row, *COL_NAME)
+        enroll_raw = pick(row, *COL_ENROLL)
+        enroll = parse_month(enroll_raw)
+        stored = pick(row, *COL_YEAR)
+        grad = parse_month(pick(row, *COL_EXPECTED_GRAD))
+        role_raw = pick(row, *COL_ROLE) or default_role
         role = role_raw if role_raw in roles else default_role
         spec = roles.get(role, {})
         is_student = bool(spec.get("student", True))
         if enroll is None:
-            problems.append(f"{name}：入学年月无法解析（{pick(row, '入学')!r}）")
+            problems.append(
+                f"{name}: cannot parse entry date ({enroll_raw!r})"
+                if is_en
+                else f"{name}：入学年月无法解析（{enroll_raw!r}）"
+            )
             continue
-        # 「学制」列可覆盖身份默认值：硕博连读写 5，延期写实际年数
-        override = re.match(r"\s*(\d+)", pick(row, "学制") or "")
+        override = re.match(r"\s*(\d+)", pick(row, *COL_PROGRAM) or "")
         role_years = spec.get("years")
-        base_years = role_years if role_years else (phd_years if role == "博士" else duration)
+        is_phd = role in ("博士", "PhD", "Doctoral")
+        base_years = role_years if role_years else (phd_years if is_phd else duration)
         years = int(override.group(1)) if override else int(base_years)
         idx = sy - enroll[0] + 1
-        label = grade_label(spec.get("prefix", "研"), idx) if is_student else "—"
+        default_prefix = "M" if is_en else "研"
+        label = grade_label(spec.get("prefix", default_prefix), idx) if is_student else "—"
         if idx < 1:
-            problems.append(f"{name}：入学时间在未来（{enroll[0]}-{enroll[1]:02d}），先确认再入名单")
+            problems.append(
+                f"{name}: entry date is in the future ({enroll[0]}-{enroll[1]:02d}); confirm before listing"
+                if is_en
+                else f"{name}：入学时间在未来（{enroll[0]}-{enroll[1]:02d}），先确认再入名单"
+            )
 
         if not is_student:
             rows.append(
                 {
                     "name": name,
                     "role": role,
-                    "abbr": pick(row, "缩写"),
+                    "abbr": pick(row, *COL_ABBR),
                     "enroll": f"{enroll[0]}-{enroll[1]:02d}",
                     "stored": stored or "—",
                     "label": "—",
@@ -340,19 +507,32 @@ def check_people(cfg: dict, as_of: tuple[int, int]) -> dict:
 
         if stored and stored not in PLACEHOLDER and stored != label:
             problems.append(
-                f"{name}：表内年级「{stored}」与按 {as_of[0]}-{as_of[1]:02d} 重算的「{label}」不一致"
+                f"{name}: stored year '{stored}' does not match recomputed '{label}' as of {as_of[0]}-{as_of[1]:02d} "
+                "(missed scheduled update or manual edit)"
+                if is_en
+                else f"{name}：表内年级「{stored}」与按 {as_of[0]}-{as_of[1]:02d} 重算的「{label}」不一致"
                 "（定时任务漏跑或手改过）"
             )
         if grad and grad != expect_grad:
             problems.append(
-                f"{name}：预计毕业 {grad[0]}-{grad[1]:02d} 与学制推算的 "
+                f"{name}: expected graduation {grad[0]}-{grad[1]:02d} does not match "
+                f"{expect_grad[0]}-{expect_grad[1]:02d} ({years}-year program)"
+                if is_en
+                else f"{name}：预计毕业 {grad[0]}-{grad[1]:02d} 与学制推算的 "
                 f"{expect_grad[0]}-{expect_grad[1]:02d}（{years} 年）不一致"
             )
         if idx > years:
-            problems.append(f"{name}：重算已到第 {idx} 年，超过 {years} 年学制，应走毕业转档")
+            problems.append(
+                f"{name}: now in year {idx}, exceeding the {years}-year program — move to alumni register"
+                if is_en
+                else f"{name}：重算已到第 {idx} 年，超过 {years} 年学制，应走毕业转档"
+            )
         if left < 0:
             problems.append(
-                f"{name}：预计毕业 {expect_grad[0]}-{expect_grad[1]:02d} 已过 {-left} 个月，"
+                f"{name}: expected graduation {expect_grad[0]}-{expect_grad[1]:02d} passed {-left} month(s) ago; "
+                "still on active roster — transfer to alumni or confirm extension"
+                if is_en
+                else f"{name}：预计毕业 {expect_grad[0]}-{expect_grad[1]:02d} 已过 {-left} 个月，"
                 "仍在在校名单里，应转入毕业生名录（或核实是否延期）"
             )
 
@@ -360,7 +540,7 @@ def check_people(cfg: dict, as_of: tuple[int, int]) -> dict:
             {
                 "name": name,
                 "role": role,
-                "abbr": pick(row, "缩写"),
+                "abbr": pick(row, *COL_ABBR),
                 "enroll": f"{enroll[0]}-{enroll[1]:02d}",
                 "stored": stored or "—",
                 "label": label,
@@ -370,22 +550,28 @@ def check_people(cfg: dict, as_of: tuple[int, int]) -> dict:
             }
         )
 
-    for field, label in (("缩写", "缩写"), ("拼音", "拼音")):
+    dup_specs = ((COL_ABBR, "Initials" if is_en else "缩写"), (COL_ROMAN, "Romanized name" if is_en else "拼音"))
+    for aliases, label_name in dup_specs:
         seen: dict[str, list[str]] = {}
         for row in team:
-            key = pick(row, field).lower()
-            if key:
-                seen.setdefault(key, []).append(pick(row, "姓名"))
+            key = pick(row, *aliases).lower()
+            if key and key not in PLACEHOLDER:
+                seen.setdefault(key, []).append(pick(row, *COL_NAME))
         for key, names in seen.items():
             if len(names) > 1:
-                problems.append(f"{label}「{key}」重复：{'、'.join(names)}")
+                sep = ", " if is_en else "、"
+                problems.append(
+                    f"Duplicate {label_name.lower()} '{key}': {sep.join(names)}"
+                    if is_en
+                    else f"{label_name}「{key}」重复：{sep.join(names)}"
+                )
 
     surname_groups: dict[str, list[str]] = {}
     for row in team + alumni:
-        py = pick(row, "拼音")
-        if not py:
+        py = pick(row, *COL_ROMAN)
+        if not py or py in PLACEHOLDER:
             continue
-        surname_groups.setdefault(py.split()[0].lower(), []).append(pick(row, "姓名"))
+        surname_groups.setdefault(py.split()[0].lower(), []).append(pick(row, *COL_NAME))
     collisions = {k: v for k, v in surname_groups.items() if len(v) > 1}
 
     counts: dict[str, int] = {}
@@ -404,8 +590,65 @@ def check_people(cfg: dict, as_of: tuple[int, int]) -> dict:
     }
 
 
-def report_people(cfg: dict, as_of: tuple[int, int]) -> tuple[str, int]:
-    r = check_people(cfg, as_of)
+def report_people(cfg: dict, as_of: tuple[int, int], lang: str | None = None) -> tuple[str, int]:
+    out_lang = normalize_lang(lang) or cfg.get("language", "zh")
+    is_en = out_lang == "en"
+    r = check_people(cfg, as_of, lang=out_lang)
+    base_years = int(cfg["academic"]["duration_years"])
+
+    if is_en:
+        lines = [
+            f"# Roster Check (as of {as_of[0]}-{as_of[1]:02d}, academic year {r['school_year']}-{r['school_year'] + 1})",
+            "",
+            f"Active {len(r['rows'])} · Alumni {len(r['alumni'])}",
+            "",
+        ]
+        if r["counts"]:
+            lines.append("Year distribution: " + " · ".join(f"{k} {v}" for k, v in sorted(r["counts"].items())))
+            lines.append("")
+        lines.append("| Name | Role | Initials | Enrolled | Stored Year | Computed Year | Expected Grad | Months Left |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+        for row in r["rows"]:
+            if row["years"] == "—":
+                grad_cell = "—"
+            elif row["years"] == base_years:
+                grad_cell = row["grad"]
+            else:
+                grad_cell = f"{row['grad']} ({row['years']}y)"
+            left_cell = "—" if row["left"] is None else f"{row['left']:+d}"
+            lines.append(
+                f"| {row['name']} | {row['role']} | {row['abbr']} | {row['enroll']} | "
+                f"{row['stored']} | {row['label']} | {grad_cell} | {left_cell} |"
+            )
+        due = [x for x in r["rows"] if x["left"] is not None and 0 <= x["left"] <= 6]
+        if due:
+            lines.append("")
+            lines.append("Graduating within 6 months: " + ", ".join(f"{x['name']} ({x['grad']})" for x in due))
+        if r["alumni"]:
+            pending = [pick(x, *COL_NAME) for x in r["alumni"] if pick(x, *COL_DEST) in PLACEHOLDER]
+            tail = (
+                f", destination TBD for {len(pending)}: {', '.join(pending)}"
+                if pending
+                else ", all destinations recorded"
+            )
+            lines.append("")
+            lines.append(f"Alumni {len(r['alumni'])}{tail}")
+        if r["collisions"]:
+            lines.append("")
+            lines.append("Surname collisions (clarify before acting):")
+            for key, names in r["collisions"].items():
+                lines.append(f"- {key}: {', '.join(names)}")
+        if r["problems"]:
+            lines.append("")
+            lines.append("## Action Needed")
+            lines.append("")
+            for p in r["problems"]:
+                lines.append(f"- {p}")
+        else:
+            lines.append("")
+            lines.append("No roster issues found.")
+        return "\n".join(lines), len(r["problems"])
+
     lines = [
         f"# 名单体检（按 {as_of[0]}-{as_of[1]:02d} 重算，学年 {r['school_year']}-{r['school_year'] + 1}）",
         "",
@@ -417,7 +660,6 @@ def report_people(cfg: dict, as_of: tuple[int, int]) -> tuple[str, int]:
         lines.append("")
     lines.append("| 姓名 | 身份 | 缩写 | 入学 | 表内年级 | 重算年级 | 预计毕业 | 距今（月） |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
-    base_years = int(cfg["academic"]["duration_years"])
     for row in r["rows"]:
         if row["years"] == "—":
             grad_cell = "—"
@@ -435,7 +677,7 @@ def report_people(cfg: dict, as_of: tuple[int, int]) -> tuple[str, int]:
         lines.append("")
         lines.append("6 个月内毕业：" + "、".join(f"{x['name']}（{x['grad']}）" for x in due))
     if r["alumni"]:
-        pending = [pick(x, "姓名") for x in r["alumni"] if pick(x, "毕业去向") in PLACEHOLDER]
+        pending = [pick(x, *COL_NAME) for x in r["alumni"] if pick(x, *COL_DEST) in PLACEHOLDER]
         tail = f"，去向待补 {len(pending)} 人：{'、'.join(pending)}" if pending else "，去向都已填"
         lines.append("")
         lines.append(f"毕业生 {len(r['alumni'])} 人{tail}")

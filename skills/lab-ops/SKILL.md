@@ -1,6 +1,9 @@
 ---
 name: lab-ops
-description: 实验室日常运转的五套记录（人 · 事 · 思 · 器 · 规）——人员名单与毕业转档、课题与立项、灵感收件箱、仪器设备台账、组内标准 Protocol——的统一入口，含初始化、校验脚本与可分发模板。只要涉及课题组管理就先用它：加人、查人、算年级、毕业转档、录新生；新建 / 更新课题档案、立项书、课题实验协议、组会材料、结题归档；记零散想法或把想法升格成课题；登记仪器、维护、校准、故障；把讨论沉淀为组内标准 Protocol 并命名、归档、改版；或全库体检统计人数、课题进度、设备到期与现行组内标准。触发词包括名单、学生、研一研二研三、毕业、转档、新生、课题、立项、档案、脑洞、灵感、想法、仪器、设备、协议、protocol、组内标准。
+description: >-
+  Unified plain-Markdown lab record kit across five pillars (people, projects, ideas, equipment, and group Protocols) — fully bilingual (English & Simplified Chinese).
+  Use for lab roster & graduation transfers, project tracking & archival, idea inbox & promotion, equipment calibration/maintenance ledgers, versioned group Protocols/series, full lab health checks, and the offline read-only Dashboard.
+  实验室日常运转的五套记录（人 · 事 · 思 · 器 · 规）统一入口：名单、学生、研一研二研三、毕业、转档、新生、课题、立项、档案、脑洞、灵感、想法、仪器、设备、协议、protocol、组内标准、看板。
 license: MIT
 ---
 
@@ -10,7 +13,11 @@ license: MIT
 
 数据文件是唯一事实源，脚本是体检工具。不要为了「看起来整洁」把内容搬进脚本或数据库——这些文件要能被人直接打开、直接改、进 Git、发给合作者。
 
-第一次把技能交给别人时，让他先读 `QUICKSTART.md`（一页，给 PI 的日常操作），`INSTALL.md` 只讲装和接管。
+第一次把技能交给别人时，让他先读 `QUICKSTART.md`（英文）或 `QUICKSTART.zh-CN.md`（中文）；`INSTALL.md` / `INSTALL.zh-CN.md` 讲安装与接管。
+
+**双语语言匹配规则（Bilingual Matching）**：
+- 初始化新实验室（`lab_init.py`）时：用户用英文沟通传 `--lang en`（生成纯英文骨架与 `references/en/` 约定），用中文沟通传 `--lang zh`；纯命令行未传 `--lang` 时脚本按系统 Locale 自动选择。
+- 操作已有实验室时：默认跟随 `lab.config.json["language"]`（缺省为 `zh`），无需在英文会话或英文库里混用中文模板。英文参考细则见 `references/en/*.md`。
 
 ## 先定位配置
 

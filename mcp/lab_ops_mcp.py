@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Lab Ops 本地只读可视化看板 MCP Server（纯 Python 3.8+ 标准库，零第三方依赖，零联网）。
+"""Lab Ops local read-only Dashboard MCP Server (pure Python 3.8+ stdlib, zero network).
 
-遵循原则：
-1. 纯只读投影（Read-Only Lens）：绝不修改、创建或删除任何实验室数据文件；Markdown 永远是唯一事实源。
-2. 单一算法源：直接复用 skills/lab-ops/scripts/ 的配置解析与五模块（人·事·思·器·规）体检逻辑。
-3. 离线 MCP App + 多宿主优雅降级：
-   - 在支持 SEP-1865 (ui://) 的宿主（如 Google Antigravity）中提供侧边栏（aux_pane）、全页（global）与内联交互看板；
-   - 在不支持 ui:// 的宿主（如 DSH / Codex CLI）中返回完整的五模块结构化只读 Markdown 摘要。
+Principles:
+1. Read-Only Lens: never modifies, creates, or deletes lab record files.
+2. Single source of truth: reuses skills/lab-ops/scripts/ config and five-module checks.
+3. Offline MCP App + graceful degradation:
+   - Renders an offline single-file HTML dashboard on ui://-capable hosts (e.g. Google Antigravity);
+   - Returns structured five-module read-only Markdown on non-UI hosts (DSH / Codex CLI).
+4. Full bilingual (zh / en): follows lab.config.json["language"] by default, with optional `lang` override.
 """
 
 from __future__ import annotations
@@ -59,42 +60,62 @@ def _resolve_config_arg(config_arg: str | None) -> str | None:
         return None
     p = Path(config_arg.strip()).expanduser()
     if p.is_dir():
-        candidate = p / "lab.config.json"
-        return str(candidate)
+        return str(p / "lab.config.json")
     return str(p)
 
 
-def _classify_problem(msg: str) -> tuple[str, str]:
-    """返回 (模块标识, 建议发回对话区的只读安全指令)。"""
-    if msg.startswith("组内标准「"):
-        return (
-            "protocols",
-            f"请先用 lab-ops 检查并修复这条组内标准问题（写前先跑 lab_guard.py 并经我确认）：{msg}",
+def _resolve_ui_lang(lang_arg: str | None, cfg_lang: str | None = None) -> str:
+    norm = common.normalize_lang(lang_arg)
+    if norm:
+        return norm
+    if cfg_lang in ("zh", "en"):
+        return cfg_lang
+    return "en"
+
+
+def _classify_problem(msg: str, lang: str = "zh") -> tuple[str, str]:
+    is_en = lang == "en"
+    if msg.startswith("组内标准「") or msg.startswith("Group Protocol '") or msg.startswith("Series '") or msg.startswith("系列「"):
+        prompt = (
+            f"Using lab-ops, check and fix this Group Protocol issue (run lab_guard.py first and confirm with me before editing): {msg}"
+            if is_en
+            else f"请先用 lab-ops 检查并修复这条组内标准问题（写前先跑 lab_guard.py 并经我确认）：{msg}"
         )
-    if msg.startswith(("课题「", "目录 ")):
-        return (
-            "projects",
-            f"请按 lab-ops 规则核查这条课题记录问题，给出修复方案并等我确认后再写回：{msg}",
+        return ("protocols", prompt)
+    if msg.startswith(("课题「", "目录 ", "Project '", "Folder ")):
+        prompt = (
+            f"Using lab-ops, review this project record issue, propose a fix, and wait for my confirmation before writing: {msg}"
+            if is_en
+            else f"请按 lab-ops 规则核查这条课题记录问题，给出修复方案并等我确认后再写回：{msg}"
         )
-    if "灵感" in msg:
-        return (
-            "ideas",
-            "请按 lab-ops 列出当前积压超过 90 天的待判灵感，逐条问我升格、合并还是弃。",
+        return ("projects", prompt)
+    if "灵感" in msg or "pending idea" in msg.lower() or msg.startswith("Idea '"):
+        prompt = (
+            "Using lab-ops, list pending ideas older than 90 days and ask me whether to promote, merge, or drop each one."
+            if is_en
+            else "请按 lab-ops 列出当前积压超过 90 天的待判灵感，逐条问我升格、合并还是弃。"
         )
-    if msg.startswith(("定期动作到期：", "设备「")) or "倒挂" in msg:
-        return (
-            "equipment",
-            f"请按 lab-ops 核对设备台账中的到期或异常项，逐台向我确认后再更新：{msg}",
+        return ("ideas", prompt)
+    if msg.startswith(("定期动作到期：", "设备「", "Periodic actions due:", "Equipment '")) or "倒挂" in msg or "reversed dates" in msg:
+        prompt = (
+            f"Using lab-ops, check this equipment ledger alert and confirm each instrument with me before updating: {msg}"
+            if is_en
+            else f"请按 lab-ops 核对设备台账中的到期或异常项，逐台向我确认后再更新：{msg}"
         )
-    if msg.startswith(("文件缺失：", "目录缺失：")) or "小节：" in msg:
-        return (
-            "structure",
-            f"请帮我检查实验室记录结构问题，说明原因并在我确认后修复：{msg}",
+        return ("equipment", prompt)
+    if msg.startswith(("文件缺失：", "目录缺失：", "Missing file:", "Missing directory:")) or "小节：" in msg or "missing '##" in msg:
+        prompt = (
+            f"Inspect this lab record structure issue, explain the cause, and wait for my confirmation before fixing: {msg}"
+            if is_en
+            else f"请帮我检查实验室记录结构问题，说明原因并在我确认后修复：{msg}"
         )
-    return (
-        "people",
-        f"请按 lab-ops 人员与毕业转档规则核实这一项（不猜去向，确认后再转档）：{msg}",
+        return ("structure", prompt)
+    prompt = (
+        f"Using lab-ops roster and graduation rules, verify this item (never guess destinations; confirm before transferring): {msg}"
+        if is_en
+        else f"请按 lab-ops 人员与毕业转档规则核实这一项（不猜去向，确认后再转档）：{msg}"
     )
+    return ("people", prompt)
 
 
 def _collect_people(cfg: dict, people_res: dict) -> dict:
@@ -131,14 +152,14 @@ def _collect_people(cfg: dict, people_res: dict) -> dict:
 
     alumni_rows = []
     for row in people_res["alumni"]:
-        dest = common.pick(row, "毕业去向", "去向") or "—"
+        dest = common.pick(row, "毕业去向", "去向", "Destination") or "—"
         alumni_rows.append(
             {
-                "name": common.pick(row, "姓名"),
-                "role": common.pick(row, "身份") or "—",
-                "grad": common.pick(row, "毕业年月", "毕业") or "—",
+                "name": common.pick(row, *common.COL_NAME),
+                "role": common.pick(row, *common.COL_ROLE) or "—",
+                "grad": common.pick(row, "毕业年月", "毕业", "Graduated") or "—",
                 "destination": dest,
-                "project": common.pick(row, "课题", "论文") or "—",
+                "project": common.pick(row, "课题", "论文", "Project") or "—",
                 "pending_dest": dest in common.PLACEHOLDER,
             }
         )
@@ -152,23 +173,30 @@ def _collect_people(cfg: dict, people_res: dict) -> dict:
     }
 
 
-def _collect_projects(cfg: dict, today: date, stale_days: int) -> tuple[list[str], dict]:
-    problems, _ = lab_check.check_projects(cfg, today, stale_days)
+def _collect_projects(cfg: dict, today: date, stale_days: int, lang: str) -> tuple[list[str], dict]:
+    problems, _ = lab_check.check_projects(cfg, today, stale_days, lang=lang)
     index_path = cfg["paths"]["projects_index"]
     projects_root = cfg["paths"]["projects_root"]
     vocab_ok = lab_check.vocab_statuses(cfg, "project_status")
 
-    active_raw = common.table_rows(index_path, ("课题名", "状态"), ("课题一览", "课题"))
+    active_raw = common.table_rows(
+        index_path,
+        (lab_check.COL_PROJECT_NAME, lab_check.COL_STATUS),
+        common.SEC_PROJECTS_ACTIVE,
+    )
     active_rows = []
     for row in active_raw:
-        owner = common.pick(row, "负责人", "学生")
-        name = common.pick(row, "课题名")
-        dir_hint = common.pick(row, "目录")
-        status = common.pick(row, "状态")
-        summary = common.pick(row, "一句话摘要", "摘要")
-        updated = common.pick(row, "最后更新")
+        owner = common.pick(row, *lab_check.COL_OWNER)
+        name = common.pick(row, *lab_check.COL_PROJECT_NAME)
+        dir_hint = common.pick(row, *lab_check.COL_DIR)
+        status = common.pick(row, *lab_check.COL_STATUS)
+        summary = common.pick(row, "一句话摘要", "摘要", "Summary")
+        updated = common.pick(row, *lab_check.COL_UPDATED)
         pdir = lab_check.project_dir(projects_root, owner, name, dir_hint)
-        archive_md = pdir / "01-档案.md"
+        record_md = pdir / "01-record.md"
+        if not record_md.exists():
+            record_md = pdir / "01-档案.md"
+        archive_exists = record_md.exists()
         age = lab_check.age_days(updated, today)
         is_stale = age is not None and age > stale_days
         bad_status = bool(status and status not in vocab_ok)
@@ -182,46 +210,48 @@ def _collect_projects(cfg: dict, today: date, stale_days: int) -> tuple[list[str
                 "updated": updated or "—",
                 "age_days": age,
                 "dir_exists": pdir.exists(),
-                "archive_exists": archive_md.exists(),
+                "archive_exists": archive_exists,
                 "stale": is_stale,
                 "bad_status": bad_status,
-                "file_uri": _to_file_uri(archive_md if archive_md.exists() else index_path),
+                "file_uri": _to_file_uri(record_md if archive_exists else index_path),
             }
         )
 
-    closed_raw = common.table_rows(index_path, ("课题名",), ("已结题",))
+    closed_raw = common.table_rows(index_path, (lab_check.COL_PROJECT_NAME,), common.SEC_PROJECTS_DONE)
     closed_rows = []
     for row in closed_raw:
         closed_rows.append(
             {
-                "owner": common.pick(row, "负责人", "学生") or "—",
-                "name": common.pick(row, "课题名"),
-                "closed_date": common.pick(row, "结题时间", "结题") or "—",
-                "output": common.pick(row, "产出") or "—",
-                "dir": common.pick(row, "目录") or "—",
+                "owner": common.pick(row, *lab_check.COL_OWNER) or "—",
+                "name": common.pick(row, *lab_check.COL_PROJECT_NAME),
+                "closed_date": common.pick(row, "结题时间", "结题", "Completed") or "—",
+                "output": common.pick(row, "产出", "Outputs", "Output") or "—",
+                "dir": common.pick(row, *lab_check.COL_DIR) or "—",
             }
         )
 
     return problems, {"active": active_rows, "closed": closed_rows}
 
 
-def _collect_ideas(cfg: dict, today: date) -> tuple[list[str], dict]:
-    problems, summary = lab_check.check_ideas(cfg, today)
-    rows_raw = common.table_rows(cfg["paths"]["ideas"], ("想法",), ("想法",))
+def _collect_ideas(cfg: dict, today: date, lang: str) -> tuple[list[str], dict]:
+    problems, summary = lab_check.check_ideas(cfg, today, lang=lang)
+    rows_raw = common.table_rows(cfg["paths"]["ideas"], (lab_check.COL_IDEA,), common.SEC_IDEAS)
     pending_word = cfg["vocab"]["idea"]["pending"]
     rows = []
     for row in rows_raw:
-        day = common.pick(row, "日期")
-        status = common.pick(row, "状态")
+        day = common.pick(row, *lab_check.COL_DATE)
+        status = common.pick(row, *lab_check.COL_STATUS)
         age = lab_check.age_days(day, today)
-        is_stale = bool(status == pending_word and age is not None and age > 90)
+        is_pending = status == pending_word
+        is_stale = bool(is_pending and age is not None and age > 90)
         rows.append(
             {
                 "date": day or "—",
-                "author": common.pick(row, "提出人") or "—",
-                "idea": common.pick(row, "想法"),
-                "source": common.pick(row, "触发来源", "来源") or "—",
+                "author": common.pick(row, "提出人", "Author", "Owner") or "—",
+                "idea": common.pick(row, *lab_check.COL_IDEA),
+                "source": common.pick(row, "触发来源", "来源", "Source") or "—",
                 "status": status or "—",
+                "is_pending": is_pending,
                 "age_days": age,
                 "stale": is_stale,
             }
@@ -229,20 +259,20 @@ def _collect_ideas(cfg: dict, today: date) -> tuple[list[str], dict]:
     return problems, {"summary": summary, "rows": rows}
 
 
-def _collect_equipment(cfg: dict, as_of: tuple[int, int], today: date) -> tuple[list[str], list[str], dict]:
-    equip_problems, summary = lab_check.check_equipment(cfg, today)
-    sanity_problems, equip_tips = lab_equip.audit(cfg, as_of)
-    rows_raw = common.table_rows(cfg["paths"]["equipment"], ("名称",), ("台账",))
+def _collect_equipment(cfg: dict, as_of: tuple[int, int], today: date, lang: str) -> tuple[list[str], list[str], dict]:
+    equip_problems, summary = lab_check.check_equipment(cfg, today, lang=lang)
+    sanity_problems, equip_tips = lab_equip.audit(cfg, as_of, lang=lang)
+    rows_raw = common.table_rows(cfg["paths"]["equipment"], (lab_check.COL_EQUIP_NAME,), common.SEC_EQUIPMENT)
     retired_word = cfg["vocab"]["equipment"]["retired"]
     repair_word = cfg["vocab"]["equipment"]["repair"]
 
     rows = []
     for row in rows_raw:
-        status = common.pick(row, "状态")
+        status = common.pick(row, *lab_check.COL_STATUS)
         next_actions = []
         any_due = False
         for col, val in row.items():
-            if not col.startswith("下次"):
+            if not lab_check._is_next_col(col):
                 continue
             target = common.parse_month(val)
             is_due = bool(
@@ -256,16 +286,16 @@ def _collect_equipment(cfg: dict, as_of: tuple[int, int], today: date) -> tuple[
                 next_actions.append({"column": col, "value": val, "due": is_due})
         rows.append(
             {
-                "id": common.pick(row, "编号") or "—",
-                "name": common.pick(row, "名称"),
-                "category": common.pick(row, "类别") or "—",
-                "model": common.pick(row, "型号") or "—",
-                "location": common.pick(row, "位置") or "—",
-                "owner": common.pick(row, "负责人") or "—",
+                "id": common.pick(row, "编号", "ID") or "—",
+                "name": common.pick(row, *lab_check.COL_EQUIP_NAME),
+                "category": common.pick(row, "类别", "Category") or "—",
+                "model": common.pick(row, "型号", "Model") or "—",
+                "location": common.pick(row, "位置", "Location") or "—",
+                "owner": common.pick(row, "负责人", "Owner") or "—",
                 "status": status or "—",
-                "purchased": common.pick(row, "购入") or "—",
-                "warranty": common.pick(row, "保修") or "—",
-                "notes": common.pick(row, "备注") or "—",
+                "purchased": common.pick(row, "购入", "Purchased") or "—",
+                "warranty": common.pick(row, "保修", "Warranty") or "—",
+                "notes": common.pick(row, "备注", "Notes") or "—",
                 "next_actions": next_actions,
                 "has_due": any_due,
                 "in_repair": status == repair_word,
@@ -275,62 +305,102 @@ def _collect_equipment(cfg: dict, as_of: tuple[int, int], today: date) -> tuple[
     return equip_problems + sanity_problems, equip_tips, {"summary": summary, "rows": rows}
 
 
-def _protocol_warning_prompt(rel: str, warn: str) -> str:
-    if "变更记录不是四列表格" in warn:
+def _protocol_warning_prompt(rel: str, warn: str, lang: str) -> str:
+    is_en = lang == "en"
+    if "变更记录不是四列表格" in warn or "legacy bullet format" in warn:
         return (
-            f'请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py migrate "{rel}" '
-            "预览将旧式变更记录转为四列表格，经我确认后再加 --apply 执行。"
+            f'Using lab-ops, run lab_guard.py first, then preview converting the legacy Change Log with `lab_protocol.py migrate "{rel}"`, and apply with `--apply` only after my confirmation.'
+            if is_en
+            else f'请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py migrate "{rel}" 预览将旧式变更记录转为四列表格，经我确认后再加 --apply 执行。'
         )
-    if "待补" in warn:
-        return f"请读取组内标准「{rel}」中仍含「待补」的内容，向我逐项确认后再补全并跑 lab_protocol.py check。"
-    return f"请检查组内标准「{rel}」的这项提示，经我确认后再完善：{warn}"
+    if "待补" in warn or "TBD" in warn:
+        return (
+            f"Read Group Protocol '{rel}', confirm each remaining 'TBD:' placeholder with me, fill them in, and run `lab_protocol.py check`."
+            if is_en
+            else f"请读取组内标准「{rel}」中仍含「待补」的内容，向我逐项确认后再补全并跑 lab_protocol.py check。"
+        )
+    return (
+        f"Review this Group Protocol note for '{rel}' and confirm with me before editing: {warn}"
+        if is_en
+        else f"请检查组内标准「{rel}」的这项提示，经我确认后再完善：{warn}"
+    )
 
 
-def _describe_protocol_warning(text: str, rel: str, warn: str) -> dict[str, Any]:
-    """为单条组内标准提示生成明确的文件内指向、操作指引与快捷动作标签。"""
+def _describe_protocol_warning(text: str, rel: str, warn: str, lang: str) -> dict[str, Any]:
+    is_en = lang == "en"
     lines = text.splitlines()
-    is_legacy = "变更记录不是四列表格" in warn
+    is_legacy = "变更记录不是四列表格" in warn or "legacy bullet format" in warn
 
     if is_legacy:
         hi = lab_protocol._changelog_heading(lines)
-        line_hint = f"第 {hi + 1} 行，" if hi is not None else ""
-        location = f"{rel} 末尾「## 变更记录」（{line_hint}当前为旧式列表）"
-        how_to = "点击下方按钮让助手先预览再转为标准四列表格（lab_protocol.py migrate），或打开源文件手动改为 | 版本 | 日期 | 改了什么 | 为什么 | 表格。"
-        action_label = "升级为四列表格"
-    elif "待补" in warn:
+        if is_en:
+            line_hint = f"line {hi + 1}, " if hi is not None else ""
+            location = f"End of {rel} ('## Change Log', {line_hint}legacy bullet list)"
+            how_to = "Click below to preview converting to a 4-column table (`lab_protocol.py migrate`), or open the file and reformat as `| Version | Date | Changes | Rationale |`."
+            action_label = "Upgrade Change Log"
+        else:
+            line_hint = f"第 {hi + 1} 行，" if hi is not None else ""
+            location = f"{rel} 末尾「## 变更记录」（{line_hint}当前为旧式列表）"
+            how_to = "点击下方按钮让助手先预览再转为标准四列表格（lab_protocol.py migrate），或打开源文件手动改为 | 版本 | 日期 | 改了什么 | 为什么 | 表格。"
+            action_label = "升级为四列表格"
+    elif "待补" in warn or "TBD" in warn:
         hits: list[str] = []
-        current_sec = "文件头部"
+        current_sec = "Header" if is_en else "文件头部"
         for idx, line in enumerate(lines, 1):
             stripped = line.strip()
             if stripped.startswith("## "):
                 current_sec = stripped.lstrip("#").strip()
-            if "待补：" in line or "（待补）" in line:
-                hits.append(f"第 {idx} 行（{current_sec}）")
+            if "待补：" in line or "（待补）" in line or "TBD:" in line:
+                hits.append(f"L{idx} ({current_sec})" if is_en else f"第 {idx} 行（{current_sec}）")
         if hits:
-            preview = "、".join(hits[:4]) + (" 等" if len(hits) > 4 else "")
-            location = f"共 {len(hits)} 处「待补」：{preview}"
+            if is_en:
+                preview = ", ".join(hits[:4]) + (" ..." if len(hits) > 4 else "")
+                location = f"{len(hits)} placeholder(s): {preview}"
+            else:
+                preview = "、".join(hits[:4]) + (" 等" if len(hits) > 4 else "")
+                location = f"共 {len(hits)} 处「待补」：{preview}"
         else:
-            location = f"{rel} 正文中的「待补」占位内容"
-        how_to = "点击「打开源文件」直接替换这些占位内容，或点下方按钮让助手逐项与你确认后补全（若有意的待确认可保留）。"
-        action_label = "补全待补项"
-    elif "维护位置" in warn:
-        location = f"{rel} 顶部元数据表「维护位置」一行"
-        how_to = "打开源文件用反引号包住路径（如 `protocols/.../`），或让助手代为修正。"
-        action_label = "修正维护位置"
-    elif "没找到「" in warn:
-        location = f"{rel} 正文一级小节（##）"
-        how_to = "如需要可按固定模板补全该建议小节；若本篇有意精简也可直接忽略（不影响体检通过）。"
-        action_label = "补全建议小节"
+            location = f"Placeholder text in {rel}" if is_en else f"{rel} 正文中的「待补」占位内容"
+        how_to = (
+            "Click 'Open Source' to replace placeholders directly, or ask the assistant below to walk through them with you."
+            if is_en
+            else "点击「打开源文件」直接替换这些占位内容，或点下方按钮让助手逐项与你确认后补全（若有意的待确认可保留）。"
+        )
+        action_label = "Fill Placeholders" if is_en else "补全待补项"
+    elif "维护位置" in warn or "Location" in warn:
+        location = (
+            f"Metadata table 'Location' row in {rel}"
+            if is_en
+            else f"{rel} 顶部元数据表「维护位置」一行"
+        )
+        how_to = (
+            "Wrap the path in backticks (e.g. `protocols/.../`), or let the assistant fix it."
+            if is_en
+            else "打开源文件用反引号包住路径（如 `protocols/.../`），或让助手代为修正。"
+        )
+        action_label = "Fix Location" if is_en else "修正维护位置"
+    elif "没找到「" in warn or "not found (recommended" in warn:
+        location = f"H2 sections (##) in {rel}" if is_en else f"{rel} 正文一级小节（##）"
+        how_to = (
+            "Add the recommended section from the template if helpful; safe to keep concise (non-blocking)."
+            if is_en
+            else "如需要可按固定模板补全该建议小节；若本篇有意精简也可直接忽略（不影响体检通过）。"
+        )
+        action_label = "Add Section" if is_en else "补全建议小节"
     else:
         location = rel
-        how_to = "点击「打开源文件」查看，或交由助手核对后完善。"
-        action_label = "处理提示"
+        how_to = (
+            "Click 'Open Source' to inspect, or ask the assistant to review."
+            if is_en
+            else "点击「打开源文件」查看，或交由助手核对后完善。"
+        )
+        action_label = "Review Note" if is_en else "处理提示"
 
     return {
         "text": warn,
         "location": location,
         "how_to": how_to,
-        "prompt": _protocol_warning_prompt(rel, warn),
+        "prompt": _protocol_warning_prompt(rel, warn, lang),
         "action_label": action_label,
         "is_legacy_changelog": is_legacy,
     }
@@ -342,20 +412,22 @@ def _build_protocol_row(
     series_name: str,
     problems: list[dict[str, str]],
     tips: list[dict[str, Any]],
+    lang: str,
 ) -> dict:
+    is_en = lang == "en"
     p: Path = entry["path"]
     rel = lab_protocol._display(p, gs_dir)
     file_uri = _to_file_uri(p)
     text = p.read_text(encoding="utf-8")
-    errors, warnings, fields = lab_protocol.check_one(p, gs_dir)
+    errors, warnings, fields = lab_protocol.check_one(p, gs_dir, lang=lang)
     title = p.stem
     for line in text.splitlines():
         if line.startswith("# "):
             title = line[2:].strip()
             break
     for err in errors:
-        msg = f"组内标准「{rel}」：{err}"
-        _, prompt = _classify_problem(msg)
+        msg = f"Group Protocol '{rel}': {err}" if is_en else f"组内标准「{rel}」：{err}"
+        _, prompt = _classify_problem(msg, lang)
         problems.append(
             {
                 "module": "protocols",
@@ -366,11 +438,11 @@ def _build_protocol_row(
         )
     warn_items = []
     for warn in warnings:
-        info = _describe_protocol_warning(text, rel, warn)
+        info = _describe_protocol_warning(text, rel, warn, lang)
         tips.append(
             {
                 "module": "protocols",
-                "text": f"组内标准「{rel}」：{warn}",
+                "text": f"Group Protocol '{rel}': {warn}" if is_en else f"组内标准「{rel}」：{warn}",
                 "location": info["location"],
                 "how_to": info["how_to"],
                 "action_label": info["action_label"],
@@ -387,11 +459,11 @@ def _build_protocol_row(
         "path": rel,
         "name": p.stem,
         "title": title,
-        "version": fields.get("版本", "—"),
-        "date": fields.get("日期", "—"),
-        "status": fields.get("文件状态", "—"),
-        "scope": fields.get("适用范围", "—"),
-        "one_line": fields.get("一句话标准", "—").replace("**", ""),
+        "version": lab_protocol._meta_get(fields, "Version", "—"),
+        "date": lab_protocol._meta_get(fields, "Date", "—"),
+        "status": lab_protocol._meta_get(fields, "Status", "—"),
+        "scope": lab_protocol._meta_get(fields, "Scope", "—"),
+        "one_line": lab_protocol._meta_get(fields, "One-Line Standard", "—").replace("**", ""),
         "errors": errors,
         "warnings": warnings,
         "warning_items": warn_items,
@@ -399,16 +471,17 @@ def _build_protocol_row(
     }
 
 
-def _collect_protocols(cfg: dict) -> tuple[list[dict[str, str]], list[dict[str, str]], dict]:
+def _collect_protocols(cfg: dict, lang: str) -> tuple[list[dict[str, str]], list[dict[str, Any]], dict]:
+    is_en = lang == "en"
     gs_dir: Path = cfg["paths"]["group_standards"]
     problems: list[dict[str, str]] = []
-    tips: list[dict[str, str]] = []
+    tips: list[dict[str, Any]] = []
     series_out: list[dict] = []
     standalone_out: list[dict] = []
     all_rows: list[dict] = []
 
     if gs_dir.exists():
-        discovered = lab_protocol.discover_series(gs_dir)
+        discovered = lab_protocol.discover_series(gs_dir, lang=lang)
         for s in discovered["series"]:
             s_name = s["name"]
             doc = s["doc"]
@@ -417,40 +490,48 @@ def _collect_protocols(cfg: dict) -> tuple[list[dict[str, str]], list[dict[str, 
             doc_rel = doc["rel"] if doc else ""
 
             s_rows = [
-                _build_protocol_row(entry, gs_dir, s_name, problems, tips)
+                _build_protocol_row(entry, gs_dir, s_name, problems, tips, lang)
                 for entry in s["protocols"]
             ]
             all_rows.extend(s_rows)
 
             for err in s["errors"]:
+                prompt = (
+                    f"Using lab-ops, run lab_guard.py and check missing Protocol references in series doc '{doc_rel}' before fixing: {err}"
+                    if is_en
+                    else f"请按 lab-ops 先跑 lab_guard.py，核对系列说明文档「{doc_rel}」中引用但目录里不存在的条目，经我确认后修正：{err}"
+                )
                 problems.append(
                     {
                         "module": "protocols",
                         "text": err,
-                        "prompt": (
-                            f'请按 lab-ops 先跑 lab_guard.py，核对系列说明文档「{doc_rel}」中'
-                            f"引用但目录里不存在的条目，经我确认后修正：{err}"
-                        ),
+                        "prompt": prompt,
                         "file_uri": doc_uri,
                     }
                 )
             for warn in s["warnings"]:
                 if not doc:
-                    w_prompt = (
-                        f'请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py series new --name "{s_name}" '
-                        f"为系列「{s_name}」生成系列说明文档（自动收录现有 Protocol 并统一顺序）。"
-                    )
-                    w_loc = f"系列目录 {s_name}/（当前含 {len(s_rows)} 份 Protocol，尚无 00-说明-*.md）"
-                    w_how = "点击下方按钮让助手运行 lab_protocol.py series new 自动生成系列总纲并收录现有 Protocol。"
-                    w_label = "生成系列说明"
+                    if is_en:
+                        w_prompt = f'Using lab-ops, run lab_guard.py and create a series guide via `lab_protocol.py series new --name "{s_name}" --lang en`.'
+                        w_loc = f"Series folder {s_name}/ ({len(s_rows)} Protocols, no 00-series-*.md yet)"
+                        w_how = "Click below to generate a series guide indexing the existing Protocols and ordering."
+                        w_label = "Create Series Guide"
+                    else:
+                        w_prompt = f'请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py series new --name "{s_name}" 为系列「{s_name}」生成系列说明文档（自动收录现有 Protocol 并统一顺序）。'
+                        w_loc = f"系列目录 {s_name}/（当前含 {len(s_rows)} 份 Protocol，尚无 00-说明-*.md）"
+                        w_how = "点击下方按钮让助手运行 lab_protocol.py series new 自动生成系列总纲并收录现有 Protocol。"
+                        w_label = "生成系列说明"
                 else:
-                    w_prompt = (
-                        f'请按 lab-ops 先跑 lab_guard.py，将新增的组内标准同步登记到系列说明文档'
-                        f'「{doc_rel}」的目录表与变更记录中，确认后写入：{warn}'
-                    )
-                    w_loc = f"系列说明文档 {doc_rel} 第 3 节目录表"
-                    w_how = "点击下方按钮让助手把新增 Protocol 同步登记到目录表与变更记录，或打开系列说明手动补一行。"
-                    w_label = "同步系列说明"
+                    if is_en:
+                        w_prompt = f"Using lab-ops, run lab_guard.py and register the new Protocol in series doc '{doc_rel}' and its Change Log after confirmation: {warn}"
+                        w_loc = f"Protocol table in {doc_rel}"
+                        w_how = "Click below to add the unlisted Protocol to the series guide and Change Log."
+                        w_label = "Sync Series Guide"
+                    else:
+                        w_prompt = f"请按 lab-ops 先跑 lab_guard.py，将新增的组内标准同步登记到系列说明文档「{doc_rel}」的目录表与变更记录中，确认后写入：{warn}"
+                        w_loc = f"系列说明文档 {doc_rel} 第 3 节目录表"
+                        w_how = "点击下方按钮让助手把新增 Protocol 同步登记到目录表与变更记录，或打开系列说明手动补一行。"
+                        w_label = "同步系列说明"
                 tips.append(
                     {
                         "module": "protocols",
@@ -484,7 +565,7 @@ def _collect_protocols(cfg: dict) -> tuple[list[dict[str, str]], list[dict[str, 
             )
 
         for entry in discovered["standalone"]:
-            row = _build_protocol_row(entry, gs_dir, "", problems, tips)
+            row = _build_protocol_row(entry, gs_dir, "", problems, tips, lang)
             standalone_out.append(row)
             all_rows.append(row)
 
@@ -502,20 +583,27 @@ def build_snapshot(
     as_of_arg: str | None = None,
     stale_days: int = 120,
     initial_tab: str = "overview",
+    lang_arg: str | None = None,
 ) -> dict[str, Any]:
-    """构建完整只读快照（绝不写任何文件）。未找到配置时优雅返回引导状态。"""
+    """Build complete read-only snapshot (never writes any file)."""
     explicit = _resolve_config_arg(config_arg)
+    req_lang = common.normalize_lang(lang_arg)
     with redirect_stdout(io.StringIO()):
         try:
-            cfg = common.load_config(explicit)
+            cfg = common.load_config(explicit, lang_override=req_lang)
         except SystemExit as exc:
+            ui_lang = req_lang or "en"
             return {
                 "configured": False,
+                "ui_lang": ui_lang,
                 "initial_tab": initial_tab,
                 "message": str(exc),
-                "search_order": common.SEARCH_ORDER,
+                "search_order": common.SEARCH_ORDER_EN if ui_lang == "en" else common.SEARCH_ORDER,
                 "requested_config": config_arg or "",
             }
+
+    ui_lang = _resolve_ui_lang(req_lang, cfg.get("language"))
+    is_en = ui_lang == "en"
 
     today = date.today()
     parsed_as_of = common.parse_month(as_of_arg) if as_of_arg else None
@@ -527,30 +615,39 @@ def build_snapshot(
         for key, path in cfg["paths"].items()
         if key not in ("projects_root", "group_standards") and not path.exists()
     ]
-    structure_problems = [f"文件缺失：{m}" for m in missing]
+    structure_problems = [
+        (f"Missing file: {m}" if is_en else f"文件缺失：{m}") for m in missing
+    ]
     if cfg.get("group_standards_explicit") and not cfg["paths"]["group_standards"].exists():
-        structure_problems.append(f"目录缺失：group_standards → {cfg['paths']['group_standards']}")
+        structure_problems.append(
+            f"Missing directory: group_standards → {cfg['paths']['group_standards']}"
+            if is_en
+            else f"目录缺失：group_standards → {cfg['paths']['group_standards']}"
+        )
 
     expected_sections = {
-        "team": ("名单",),
-        "alumni": ("名录",),
-        "ideas": ("想法",),
-        "equipment": ("台账",),
-        "projects_index": ("课题一览", "课题"),
+        "team": common.SEC_TEAM,
+        "alumni": common.SEC_ALUMNI,
+        "ideas": common.SEC_IDEAS,
+        "equipment": common.SEC_EQUIPMENT,
+        "projects_index": common.SEC_PROJECTS_ACTIVE,
     }
     for key, sections in expected_sections.items():
         target = cfg["paths"][key]
         if target.exists() and not common.has_section(target, sections):
+            hint = sections[1] if (is_en and len(sections) > 1) else sections[0]
             structure_problems.append(
-                f"{target.name} 缺「## {sections[0]}」小节：表格定位会退回全文扫描，可能读到别的表"
+                f"{target.name} is missing '## {hint}' section: table lookup falls back to full file"
+                if is_en
+                else f"{target.name} 缺「## {sections[0]}」小节：表格定位会退回全文扫描，可能读到别的表"
             )
 
-    people_raw = common.check_people(cfg, as_of)
+    people_raw = common.check_people(cfg, as_of, lang=ui_lang)
     people = _collect_people(cfg, people_raw)
-    proj_problems, projects = _collect_projects(cfg, effective_today, stale_days)
-    idea_problems, ideas = _collect_ideas(cfg, effective_today)
-    equip_problems, equip_tips, equipment = _collect_equipment(cfg, as_of, effective_today)
-    proto_problems, proto_tips, protocols = _collect_protocols(cfg)
+    proj_problems, projects = _collect_projects(cfg, effective_today, stale_days, ui_lang)
+    idea_problems, ideas = _collect_ideas(cfg, effective_today, ui_lang)
+    equip_problems, equip_tips, equipment = _collect_equipment(cfg, as_of, effective_today, ui_lang)
+    proto_problems, proto_tips, protocols = _collect_protocols(cfg, ui_lang)
 
     file_uri_by_mod = {
         "people": _to_file_uri(cfg["paths"]["team"]),
@@ -588,7 +685,7 @@ def build_snapshot(
             if p in seen_problems:
                 continue
             seen_problems.add(p)
-            mod, prompt = _classify_problem(p)
+            mod, prompt = _classify_problem(p, ui_lang)
             dedup_problems.append(
                 {
                     "module": mod,
@@ -603,10 +700,18 @@ def build_snapshot(
         {
             "module": "equipment",
             "text": tip,
-            "location": "设备主台账 equipment/EQUIPMENT.md",
-            "how_to": "点击「打开源文件」核对对应设备的上次/下次日期，或点下方按钮让助手帮你核查；若周期属有意设定可直接保留。",
-            "action_label": "核对设备周期",
-            "prompt": f"请按 lab-ops 核对这条设备周期提示（如有依据可保留原值）：{tip}",
+            "location": "Equipment ledger (equipment/EQUIPMENT.md)" if is_en else "设备主台账 equipment/EQUIPMENT.md",
+            "how_to": (
+                "Click 'Open Source' to check last/next dates, or ask the assistant to review."
+                if is_en
+                else "点击「打开源文件」核对对应设备的上次/下次日期，或点下方按钮让助手帮你核查；若周期属有意设定可直接保留。"
+            ),
+            "action_label": "Check Interval" if is_en else "核对设备周期",
+            "prompt": (
+                f"Using lab-ops, review this equipment interval note (keep existing value if intentional): {tip}"
+                if is_en
+                else f"请按 lab-ops 核对这条设备周期提示（如有依据可保留原值）：{tip}"
+            ),
             "file_uri": equip_uri,
         }
         for tip in equip_tips
@@ -623,15 +728,17 @@ def build_snapshot(
 
     return {
         "configured": True,
+        "ui_lang": ui_lang,
         "initial_tab": initial_tab,
         "meta": {
+            "language": cfg.get("language", "zh"),
             "config_file": str(cfg["config_file"]),
-            "config_source": cfg["source"],
+            "config_source": common.format_source(cfg["source"], ui_lang),
             "root": str(cfg["root"]),
             "as_of": f"{as_of[0]}-{as_of[1]:02d}",
             "school_year": people["school_year"],
             "collaboration_mode": mode,
-            "collaboration_desc": common.COLLAB_MODES.get(mode, "未知"),
+            "collaboration_desc": common.collab_desc(mode, ui_lang),
             "files": {
                 "team": _to_file_uri(cfg["paths"]["team"]),
                 "alumni": _to_file_uri(cfg["paths"]["alumni"]),
@@ -668,14 +775,50 @@ def build_snapshot(
 
 
 def format_markdown_summary(snap: dict[str, Any]) -> str:
-    """在不支持 ui:// 的宿主（DSH / Codex CLI 等）中优雅降级为结构化只读 Markdown。"""
+    is_en = snap.get("ui_lang") == "en"
     if not snap.get("configured"):
-        return (
-            "# Lab Ops 看板（未找到实验室配置）\n\n"
-            f"{snap.get('message', '')}\n"
-        )
+        if is_en:
+            return f"# Lab Ops Dashboard (no lab config found)\n\n{snap.get('message', '')}\n"
+        return f"# Lab Ops 看板（未找到实验室配置）\n\n{snap.get('message', '')}\n"
+
     meta = snap["meta"]
     c = snap["counts"]
+    if is_en:
+        series_tail = f" ({c['protocol_series']} series)" if c.get("protocol_series", 0) > 0 else ""
+        lines = [
+            f"# Lab Ops Read-Only Snapshot (as of {meta['as_of']} · AY {meta['school_year']})",
+            "",
+            f"- **Root**: `{meta['root']}` (source: {meta['config_source']})",
+            f"- **Collaboration**: `{meta['collaboration_mode']}` ({meta['collaboration_desc']})",
+            (
+                f"- **Five Record Books**: Active **{c['students']}** · Alumni **{c['alumni']}** · "
+                f"Active Projects **{c['projects']}** (completed {c['projects_closed']}) · "
+                f"Ideas **{c['ideas_total']}** (pending {c['ideas_pending']}) · "
+                f"Equipment **{c['equipment_total']}** (due {c['equipment_due']}) · "
+                f"Group Protocols **{c['protocols']}**{series_tail}"
+            ),
+            "",
+        ]
+        if snap["problems"]:
+            lines.append(f"## Action Needed ({len(snap['problems'])})")
+            lines.append("")
+            for item in snap["problems"]:
+                lines.append(f"- [{item['module']}] {item['text']}")
+            lines.append("")
+        else:
+            lines.append("Audit result: all five record books are clean with no blocking issues.\n")
+
+        if snap["tips"]:
+            lines.append(f"## Notes ({len(snap['tips'])})")
+            lines.append("")
+            for tip in snap["tips"]:
+                if isinstance(tip, dict):
+                    lines.append(f"- [{tip['module']}] {tip['text']}")
+                else:
+                    lines.append(f"- {tip}")
+            lines.append("")
+        return "\n".join(lines).strip()
+
     series_tail = f"（{c['protocol_series']} 个系列）" if c.get("protocol_series", 0) > 0 else ""
     lines = [
         f"# Lab Ops 实验室只读快照（口径 {meta['as_of']} · 学年 {meta['school_year']}）",
@@ -722,7 +865,7 @@ TOOLS = [
         "description": (
             "Open the read-only Lab Ops Dashboard showing all five plain-Markdown record books "
             "(people, projects, ideas, equipment, and group Protocols) and health-check alerts. "
-            "Strictly read-only; never modifies files."
+            "Strictly read-only; never modifies files. Supports zh/en."
         ),
         "annotations": {
             "readOnlyHint": True,
@@ -745,6 +888,11 @@ TOOLS = [
                     "type": "string",
                     "enum": ["overview", "people", "projects", "ideas", "equipment", "protocols"],
                     "description": "Optional initial tab to focus in the dashboard.",
+                },
+                "lang": {
+                    "type": "string",
+                    "enum": ["auto", "zh", "en"],
+                    "description": "Optional UI language override ('auto' follows lab.config.json).",
                 },
             },
             "additionalProperties": False,
@@ -778,6 +926,7 @@ TOOLS = [
                 "config_path": {"type": "string"},
                 "as_of": {"type": "string"},
                 "tab": {"type": "string"},
+                "lang": {"type": "string", "enum": ["auto", "zh", "en"]},
             },
             "additionalProperties": False,
         },
@@ -795,7 +944,6 @@ def _handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
     req_id = msg.get("id")
     params = msg.get("params") or {}
 
-    # Notifications (no id) require no response
     if req_id is None:
         return None
 
@@ -852,7 +1000,11 @@ def _handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
                 "id": req_id,
                 "error": {"code": -32602, "message": f"Unknown resource URI: {uri}"},
             }
-        html = DASHBOARD_HTML.read_text(encoding="utf-8") if DASHBOARD_HTML.exists() else "<html><body>Missing dashboard.html</body></html>"
+        html = (
+            DASHBOARD_HTML.read_text(encoding="utf-8")
+            if DASHBOARD_HTML.exists()
+            else "<html><body>Missing dashboard.html</body></html>"
+        )
         return {
             "jsonrpc": "2.0",
             "id": req_id,
@@ -880,10 +1032,13 @@ def _handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
         tab = str(arguments.get("tab") or "overview")
         if tab not in {"overview", "people", "projects", "ideas", "equipment", "protocols"}:
             tab = "overview"
+        raw_lang = arguments.get("lang")
+        lang_arg = raw_lang if raw_lang in ("zh", "en") else None
         snap = build_snapshot(
             config_arg=arguments.get("config_path"),
             as_of_arg=arguments.get("as_of"),
             initial_tab=tab,
+            lang_arg=lang_arg,
         )
         summary_md = format_markdown_summary(snap)
         return {
@@ -904,7 +1059,6 @@ def _handle_request(msg: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def serve_stdio() -> int:
-    """支持标准 MCP 按行 JSON-RPC（默认）与 Content-Length 帧头双兼容读取。"""
     stdin = sys.stdin.buffer
     stdout = sys.stdout.buffer
 

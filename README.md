@@ -12,7 +12,7 @@
 
 **GitHub:** <https://github.com/ctsien-neuro/lab-ops> · **Author:** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, paired with zero-dependency read-only validation scripts and an offline read-only plugin dashboard.
+Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, fully bilingual (**English & Simplified Chinese**) with zero-dependency read-only scripts and an offline read-only plugin dashboard.
 
 Built for PIs. Data stays on your own computer — no network, no database, no LLM calls. If something looks wrong, open the file in Notepad and fix it.
 
@@ -46,11 +46,11 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 
 ### Offline read-only Plugin Dashboard (Google Antigravity)
 
-> Rendered directly from `mcp/dashboard.html` with 100% fictional data (`~/demo-lab`). The dashboard UI is currently in Chinese. Zero external network calls or CDNs.
+> Rendered directly from `mcp/dashboard.html` with 100% fictional data (`~/demo-lab`). Follows `lab.config.json["language"]` automatically (override inside **Scope / Settings**). Zero external network calls or CDNs.
 
 | Overview & actionable hints | Group Protocol Series view |
 | --- | --- |
-| ![Dashboard overview and actionable hints](docs/showcase/dashboard/01-overview.png) | ![Group Protocol Series view](docs/showcase/dashboard/02-protocol-series.png) |
+| ![Dashboard overview and actionable hints](docs/showcase/dashboard/en/01-overview.png) | ![Group Protocol Series view](docs/showcase/dashboard/en/02-protocol-series.png) |
 
 ## What it does not do
 
@@ -72,13 +72,13 @@ Requires Python 3.8+ only; no third-party dependencies. You can also run the scr
 ## Get started
 
 ```bash
-python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open
+python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open --lang en
 python skills/lab-ops/scripts/lab_check.py
 ```
 
 (If you installed the standalone skill zip, run `python scripts/lab_init.py` and `python scripts/lab_check.py` from inside the skill folder.)
 
-Read `QUICKSTART.md` first (one page for PIs; the detailed in-repo docs are currently in Chinese). For installation, plugin packaging, and adopting an existing folder, see `INSTALL.md`.
+Read [QUICKSTART.md](QUICKSTART.md) first (one page for PIs). For installation, plugin packaging, bilingual defaults, and adopting an existing folder, see [INSTALL.md](INSTALL.md).
 
 ## Repository layout
 
@@ -90,16 +90,17 @@ assets/logo.svg             plugin icon
 rules/AGENTS.md             plugin-level guardrails (active when plugin is enabled)
 skills/lab-ops/             single-source standalone Agent Skill:
   SKILL.md                  agent-facing routing and general rules
-  references/               detailed rules for all five modules
+  references/               detailed rules for all five modules (Chinese + en/)
   scripts/                  init / check / roster / equip / archive / guard / lab_protocol
-  assets/templates/         empty templates, project skeleton, group-protocol template
-QUICKSTART.md               one-page hands-on guide for PIs
-INSTALL.md                  install (plugin & skill) / adopt / upgrade / pre-release checks
-tests/                      smoke.py (57 cases, covers all five modules, Protocol Series, MCP dashboard, dual-target packaging, and skill branch sync),
+  assets/templates/         empty templates, project skeleton, group-protocol & series (Chinese + en/)
+QUICKSTART.md / .zh-CN.md   one-page hands-on guide for PIs (English & Chinese)
+INSTALL.md / .zh-CN.md      install (plugin & skill) / adopt / upgrade / pre-release checks
+CHANGELOG.md / .zh-CN.md    release history (English & Chinese)
+tests/                      smoke.py (63 cases, covers all five modules, full EN/ZH bilingual parity, Protocol Series, MCP dashboard, dual packaging, and skill branch sync),
                             preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
                             pack_dist.py (minimal allowlist packager for skill & Google plugin)
 docs/brand/                 horizontal dark/light SVG logo & 512px PNG mark
-docs/showcase/              Codex desktop-style demo screens (zh/ and en/) and v2.0 offline dashboard screenshots (dashboard/, fictional data)
+docs/showcase/              Codex demo screens (zh/ and en/) and v2.0 offline dashboard screenshots (dashboard/zh/ and dashboard/en/, fictional data)
 docs/                       social-preview-1280x640.png
 ```
 

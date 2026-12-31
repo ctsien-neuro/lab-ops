@@ -12,7 +12,7 @@
 
 **GitHub：** <https://github.com/ctsien-neuro/lab-ops> · **作者：** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-实验室记录骨架：**人 · 事 · 思 · 器 · 规**——人员名单、课题、灵感收件箱、仪器台账、组内标准 Protocol；五套纯 Markdown 记录，配一组零依赖只读校验脚本与离线只读插件看板。
+实验室记录骨架：**人 · 事 · 思 · 器 · 规**——五套纯 Markdown 记录，**全方位中英双语**（模板 / 脚本 / 文档 / 离线只读插件看板默认自动跟随实验室语言）。
 
 给 PI 用。数据存在你自己的电脑上，不联网，不进数据库；出问题用记事本就能改。
 
@@ -46,11 +46,11 @@
 
 ### 插件离线只读看板（Google Antigravity）
 
-> 由真实 `mcp/dashboard.html` 离线渲染，演示数据全部虚构（`~/demo-lab`），零外链、零联网。
+> 由真实 `mcp/dashboard.html` 离线渲染，演示数据全部虚构（`~/demo-lab`），默认跟随 `lab.config.json["language"]`（如需切换，打开右上角「目录 / 口径」抽屉），零外链、零联网。
 
 | 总览与可执行引导 | 组内标准 Protocol 系列视图 |
 | --- | --- |
-| ![看板总览与可执行引导](docs/showcase/dashboard/01-overview.png) | ![组内标准 Protocol 系列视图](docs/showcase/dashboard/02-protocol-series.png) |
+| ![看板总览与可执行引导](docs/showcase/dashboard/zh/01-overview.png) | ![组内标准 Protocol 系列视图](docs/showcase/dashboard/zh/02-protocol-series.png) |
 
 ## 它不做什么
 
@@ -75,13 +75,13 @@
 ## 开始用
 
 ```bash
-python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open
+python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open --lang zh
 python skills/lab-ops/scripts/lab_check.py
 ```
 
 （若安装的是独立 Skill 压缩包，在技能目录内直接运行 `python scripts/lab_init.py` 与 `python scripts/lab_check.py`。）
 
-先读 `QUICKSTART.md`（一页，给 PI 的日常操作），插件与技能安装、接管已有目录见 `INSTALL.md`。
+先读 [QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)（一页，给 PI 的日常操作），插件与技能安装、双语默认原则、接管已有目录见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)。
 
 ## 目录结构
 
@@ -93,16 +93,17 @@ assets/logo.svg             插件图标
 rules/AGENTS.md             插件级行为守则（仅启用插件时生效）
 skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill）：
   SKILL.md                  agent 读的：路由与通则
-  references/               五个模块的细则、可改与不可改的边界
+  references/               五个模块的细则（中文 + en/ 英文版）
   scripts/                  init / check / roster / equip / archive / guard / lab_protocol
-  assets/templates/         空模板、课题目录骨架与组内标准模板
-QUICKSTART.md               人读的：一页上手
-INSTALL.md                  安装（插件与 Skill） / 接管 / 升级 / 分发前检查
-tests/                      smoke.py（57 条，覆盖全部五个模块、协议系列、只读 MCP 看板、双目标白名单打包与 skill 分支同步）、
+  assets/templates/         空模板、课题目录骨架、组内标准与系列模板（中文 + en/ 英文版）
+QUICKSTART.md / .zh-CN.md   人读的：一页上手（中英双语）
+INSTALL.md / .zh-CN.md      安装（插件与 Skill） / 接管 / 升级 / 分发前检查
+CHANGELOG.md / .zh-CN.md    变更记录（中英双语）
+tests/                      smoke.py（63 条，覆盖五模块、中英双语全链路、协议系列、只读 MCP 看板、双目标白名单打包与 skill 分支同步）、
                             preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
                             pack_dist.py（最小运行集双目标打包）
 docs/brand/                 横版深/浅色 SVG 标识与 512px PNG 图标
-docs/showcase/              Codex 桌面 App 风格演示图（zh/ 与 en/）及 v2.0 离线只读看板截图（dashboard/，虚构数据）
+docs/showcase/              Codex 演示图（zh/ 与 en/）及 v2.0 离线只读看板截图（dashboard/zh/ 与 dashboard/en/，虚构数据）
 docs/                       social-preview-1280x640.png（英文社交预览图）
 ```
 
