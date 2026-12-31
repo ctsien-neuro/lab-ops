@@ -9,7 +9,7 @@
 > 2. **Pick the exact host-matched artifact** — never copy the wrong root manifest or clone `main` blindly into a `skills/` folder:
 >    - **Google Antigravity**: Plugin → Release `lab-ops-v*-google-plugin.zip` (or repo root) to `~/.gemini/config/plugins/lab-ops/`; Skill → `lab-ops-v*-skill.zip` (or `skills/lab-ops/`) to `~/.gemini/config/skills/lab-ops/`.
 >    - **OpenAI Codex**: Plugin → Release `lab-ops-v*-codex-plugin.zip` (uses `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` to `~/.codex/skills/lab-ops/`.
->    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` extracted directly to `~/.workbuddy/skills/lab-ops/` (do not use the web/UI zip uploader, which rejects >2 nested folder levels).
+>    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`; on Windows, warn the user that running WorkBuddy locks `~/.workbuddy/settings.json`, so enabling the plugin requires quitting WorkBuddy first or toggling it on in the Plugins UI after restart); Skill → `lab-ops-v*-skill.zip` extracted directly to `~/.workbuddy/skills/lab-ops/` (do not use the web/UI zip uploader, which rejects >2 nested folder levels).
 >    - **DeepSeek Harness (DSH)**: Plugin → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (or `lab-ops-v*-dsh-plugin.zip`); Skill → `git clone -b skill` or `lab-ops-v*-skill.zip` to `<DSH_HOME>/skills/lab-ops/` (**do not** clone `main` directly into `skills/`).
 > 3. **Never install both Plugin and Standalone Skill in the same host**, and prefer minimal Release zips (excluding `tests/` and `docs/`).
 
@@ -79,8 +79,20 @@ Start a new session and `lab-ops` appears in the skills list. Core `scripts/` st
 
 ## Tencent WorkBuddy / CodeBuddy (Plugin or Standalone Skill)
 
-- **Plugin mode with offline Dashboard (recommended)**: extract `lab-ops-v<ver>-workbuddy-plugin.zip` (contains `.codebuddy-plugin/plugin.json`, `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`, `mcp/`, `assets/logo.svg`, and `skills/lab-ops/`). Webview/MCP Apps-capable hosts render the offline HTML widget directly; other modes return structured read-only Markdown (or run `python mcp/lab_ops_mcp.py --serve --open` locally).
-- **Standalone Skill mode**: extract `lab-ops-v<ver>-skill.zip` directly to `~/.workbuddy/skills/lab-ops/` (workspace: `.workbuddy/skills/lab-ops/`). Do not use the web/UI zip uploader, which enforces a 2-level folder depth limit and rejects the nested project skeleton templates.
+**Plugin mode with offline Dashboard (recommended, live-tested on Windows)**:
+
+- **Install**: download `lab-ops-v<ver>-workbuddy-plugin.zip` from GitHub Releases (contains `.codebuddy-plugin/plugin.json`, `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`, `mcp/`, `assets/logo.svg`, and `skills/lab-ops/`), or hand this GitHub URL directly to WorkBuddy.
+- **Windows `settings.json` lock when enabling**: while `WorkBuddy-app.exe` is running, WorkBuddy holds an exclusive Windows lock on `~/.workbuddy/settings.json` — this is normal host behavior, not a plugin error. If an agent-assisted install asks for a final enable step, fully quit WorkBuddy from the system tray and run its enable script, **or** simply restart WorkBuddy and toggle `lab-ops` **ON** in the Plugins UI (click **Trust** the first time the `lab-ops-dashboard` MCP server connects).
+- **Opening the Dashboard**: WorkBuddy invokes the offline graphical dashboard **inside chat sessions** (ask *"Open the Lab Ops dashboard"* in any chat); unlike Google Antigravity, WorkBuddy does not provide a persistent left-sidebar button for plugins. For a standalone full-window dashboard tab alongside WorkBuddy, run:
+  ```bash
+  python mcp/lab_ops_mcp.py --serve --open
+  ```
+  (loopback `127.0.0.1` only, strictly read-only, zero network calls). Surfaces without MCP Apps / Webview support fall back automatically to structured read-only Markdown.
+
+**Standalone Skill mode**:
+
+- Extract `lab-ops-v<ver>-skill.zip` directly to `~/.workbuddy/skills/lab-ops/` (workspace: `.workbuddy/skills/lab-ops/`).
+- Do **not** use the WorkBuddy web/UI zip uploader, which enforces a 2-level folder depth limit and rejects the nested project skeleton templates.
 
 ## Other Agent Skills Platforms
 

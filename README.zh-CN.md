@@ -67,7 +67,7 @@
 > 2. **按宿主精准取包**，严禁盲目复制根目录清单或把 `main` 整仓克隆进 `skills/`：
 >    - **Google Antigravity**：插件 → Release `lab-ops-v*-google-plugin.zip`（或仓库根目录）放到 `~/.gemini/config/plugins/lab-ops/`；Skill → `lab-ops-v*-skill.zip`（或 `skills/lab-ops/`）放到 `~/.gemini/config/skills/lab-ops/`。
 >    - **OpenAI Codex**：插件 → Release `lab-ops-v*-codex-plugin.zip`（使用 `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip` 放到 `~/.codex/skills/lab-ops/`。
->    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip`直接解压到 `~/.workbuddy/skills/lab-ops/`（勿用网页/客户端 zip 上传器，其限制最多 2 层子目录）。
+>    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`；Windows 下请提前告知用户：运行中的 WorkBuddy 会锁定 `~/.workbuddy/settings.json`，启用插件需先完全退出 WorkBuddy，或在重启后到插件页手动打开开关）；Skill → `lab-ops-v*-skill.zip` 直接解压到 `~/.workbuddy/skills/lab-ops/`（勿用网页/客户端 zip 上传器，其限制最多 2 层子目录）。
 >    - **DeepSeek Harness（DSH）**：插件 → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（或 `lab-ops-v*-dsh-plugin.zip`）；Skill → `git clone -b skill` 或 `lab-ops-v*-skill.zip` 放到 `<DSH_HOME>/skills/lab-ops/`（**不要**把 `main` 直接克隆进 `skills/`）。
 > 3. **同一宿主软件内严禁同时安装插件与独立 Skill**，并优先使用 Release 最小运行包（不含 `tests/`、`docs/`）。
 
