@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -59,6 +60,98 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def sync_skill_branch(
+    source_root: Path,
+    staged_dir: Path,
+    mapping: list[tuple[str, str]],
+    version: str,
+    branch_name: str,
+    dry_run: bool = False,
+) -> int:
+    """将已通过 skill-dist 体检的扁平最小包写入本地 Git 分支（不动工作区与暂存区）。"""
+    if not (source_root / ".git").exists():
+        print(f"  [skill-branch] 跳过：{source_root} 不是 git 仓库")
+        return 1
+
+    def git(args: list[str], env: dict[str, str] | None = None, input_bytes: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(source_root),
+            env=env,
+            input=input_bytes,
+            capture_output=True,
+            check=False,
+        )
+
+    def rev_parse(ref: str) -> str | None:
+        proc = git(["rev-parse", "--verify", "--quiet", ref])
+        if proc.returncode != 0:
+            return None
+        val = proc.stdout.decode("utf-8", errors="replace").strip()
+        return val or None
+
+    main_sha = rev_parse("HEAD^{commit}")
+    main_short = main_sha[:7] if main_sha else "unknown"
+    ref_full = f"refs/heads/{branch_name}"
+    existing_branch = rev_parse(ref_full)
+    parent_sha = existing_branch or rev_parse("refs/tags/v1.3^{commit}")
+
+    if dry_run:
+        parent_desc = parent_sha[:7] if parent_sha else "orphan"
+        print(f"  [dry-run] 将同步 {len(mapping)} 个扁平文件到分支 {branch_name}（parent={parent_desc}）")
+        return 0
+
+    import os
+
+    with tempfile.TemporaryDirectory(prefix="lab-ops-skill-idx-") as idx_dir:
+        idx_file = Path(idx_dir) / "index"
+        env = dict(os.environ)
+        env["GIT_INDEX_FILE"] = str(idx_file)
+
+        for _src_rel, dst_rel in sorted(mapping, key=lambda item: item[1]):
+            file_path = staged_dir / dst_rel
+            hproc = git(["hash-object", "-w", "--", str(file_path)], env=env)
+            if hproc.returncode != 0:
+                print(f"  [skill-branch] hash-object 失败：{dst_rel}: {hproc.stderr.decode('utf-8', 'replace').strip()}")
+                return 1
+            blob_sha = hproc.stdout.decode("utf-8", errors="replace").strip()
+            uproc = git(["update-index", "--add", "--cacheinfo", f"100644,{blob_sha},{dst_rel}"], env=env)
+            if uproc.returncode != 0:
+                print(f"  [skill-branch] update-index 失败：{dst_rel}: {uproc.stderr.decode('utf-8', 'replace').strip()}")
+                return 1
+
+        tproc = git(["write-tree"], env=env)
+        if tproc.returncode != 0:
+            print(f"  [skill-branch] write-tree 失败：{tproc.stderr.decode('utf-8', 'replace').strip()}")
+            return 1
+        tree_sha = tproc.stdout.decode("utf-8", errors="replace").strip()
+
+    if existing_branch:
+        old_tree = rev_parse(f"{existing_branch}^{{tree}}")
+        if old_tree == tree_sha:
+            print(f"  分支未变化：{branch_name}（{existing_branch[:7]}，tree={tree_sha[:7]}）")
+            return 0
+
+    msg = f"chore(skill): sync flat skill-dist snapshot for v{version} (from {main_short})\n"
+    commit_cmd = ["commit-tree", tree_sha]
+    if parent_sha:
+        commit_cmd += ["-p", parent_sha]
+    cproc = git(commit_cmd, input_bytes=msg.encode("utf-8"))
+    if cproc.returncode != 0:
+        print(f"  [skill-branch] commit-tree 失败：{cproc.stderr.decode('utf-8', 'replace').strip()}")
+        return 1
+    new_sha = cproc.stdout.decode("utf-8", errors="replace").strip()
+
+    rproc = git(["update-ref", ref_full, new_sha])
+    if rproc.returncode != 0:
+        print(f"  [skill-branch] update-ref 失败：{rproc.stderr.decode('utf-8', 'replace').strip()}")
+        return 1
+
+    parent_desc = parent_sha[:7] if parent_sha else "orphan"
+    print(f"  已同步分支：{branch_name} → {new_sha[:7]}（parent={parent_desc}，{len(mapping)} 个扁平文件）")
+    return 0
 
 
 def build_target(
@@ -114,6 +207,15 @@ def build_target(
         zip_path = out_dir / zip_name
         if args.dry_run:
             print(f"  [dry-run] 校验通过，将打包 {len(mapping)} 个白名单文件到：{zip_path}")
+            if fmt == "skill" and args.sync_skill_branch:
+                return sync_skill_branch(
+                    source_root=source_root,
+                    staged_dir=staged,
+                    mapping=mapping,
+                    version=version,
+                    branch_name=args.skill_branch_name,
+                    dry_run=True,
+                )
             return 0
 
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -125,6 +227,16 @@ def build_target(
         print(f"  打包完成：{zip_path}")
         print(f"  包含文件：{len(mapping)} 个（不含 tests/、docs/、.agents/、.git/）")
         print(f"  SHA-256：{digest}")
+
+        if fmt == "skill" and args.sync_skill_branch:
+            return sync_skill_branch(
+                source_root=source_root,
+                staged_dir=staged,
+                mapping=mapping,
+                version=version,
+                branch_name=args.skill_branch_name,
+                dry_run=False,
+            )
         return 0
 
 
@@ -149,6 +261,16 @@ def main() -> int:
     ap.add_argument("--allow-contact", action="append", default=[], help="显式放行的公开联系信息")
     ap.add_argument("--strict-contact", action="store_true", help="不自动放行 CITATION.cff 中的邮箱")
     ap.add_argument("--dry-run", action="store_true", help="只做双重体检与预览清单，不写出 zip")
+    ap.add_argument(
+        "--sync-skill-branch",
+        action="store_true",
+        help="打包 skill 成功后，将已通过体检的扁平 skill-dist 同步到本地 Git 分支（默认 skill）",
+    )
+    ap.add_argument(
+        "--skill-branch-name",
+        default="skill",
+        help="配合 --sync-skill-branch 使用的目标分支名（默认 skill）",
+    )
     args = ap.parse_args()
 
     source_root = Path(args.source).expanduser().resolve() if args.source else REPO_ROOT
@@ -177,6 +299,10 @@ def main() -> int:
     out_dir = Path(args.out).expanduser()
     if not out_dir.is_absolute():
         out_dir = (REPO_ROOT / out_dir).resolve()
+
+    if args.sync_skill_branch and args.format == "google-plugin":
+        print("阻塞：--sync-skill-branch 需要包含 skill 目标（请使用 --format skill 或 --format all）")
+        return 1
 
     formats = ["skill", "google-plugin"] if args.format == "all" else [args.format]
     for fmt in formats:

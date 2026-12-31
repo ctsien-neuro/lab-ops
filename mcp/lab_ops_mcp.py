@@ -275,41 +275,226 @@ def _collect_equipment(cfg: dict, as_of: tuple[int, int], today: date) -> tuple[
     return equip_problems + sanity_problems, equip_tips, {"summary": summary, "rows": rows}
 
 
-def _collect_protocols(cfg: dict) -> tuple[list[str], list[str], dict]:
+def _protocol_warning_prompt(rel: str, warn: str) -> str:
+    if "变更记录不是四列表格" in warn:
+        return (
+            f'请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py migrate "{rel}" '
+            "预览将旧式变更记录转为四列表格，经我确认后再加 --apply 执行。"
+        )
+    if "待补" in warn:
+        return f"请读取组内标准「{rel}」中仍含「待补」的内容，向我逐项确认后再补全并跑 lab_protocol.py check。"
+    return f"请检查组内标准「{rel}」的这项提示，经我确认后再完善：{warn}"
+
+
+def _describe_protocol_warning(text: str, rel: str, warn: str) -> dict[str, Any]:
+    """为单条组内标准提示生成明确的文件内指向、操作指引与快捷动作标签。"""
+    lines = text.splitlines()
+    is_legacy = "变更记录不是四列表格" in warn
+
+    if is_legacy:
+        hi = lab_protocol._changelog_heading(lines)
+        line_hint = f"第 {hi + 1} 行，" if hi is not None else ""
+        location = f"{rel} 末尾「## 变更记录」（{line_hint}当前为旧式列表）"
+        how_to = "点击下方按钮让助手先预览再转为标准四列表格（lab_protocol.py migrate），或打开源文件手动改为 | 版本 | 日期 | 改了什么 | 为什么 | 表格。"
+        action_label = "升级为四列表格"
+    elif "待补" in warn:
+        hits: list[str] = []
+        current_sec = "文件头部"
+        for idx, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if stripped.startswith("## "):
+                current_sec = stripped.lstrip("#").strip()
+            if "待补：" in line or "（待补）" in line:
+                hits.append(f"第 {idx} 行（{current_sec}）")
+        if hits:
+            preview = "、".join(hits[:4]) + (" 等" if len(hits) > 4 else "")
+            location = f"共 {len(hits)} 处「待补」：{preview}"
+        else:
+            location = f"{rel} 正文中的「待补」占位内容"
+        how_to = "点击「打开源文件」直接替换这些占位内容，或点下方按钮让助手逐项与你确认后补全（若有意的待确认可保留）。"
+        action_label = "补全待补项"
+    elif "维护位置" in warn:
+        location = f"{rel} 顶部元数据表「维护位置」一行"
+        how_to = "打开源文件用反引号包住路径（如 `protocols/.../`），或让助手代为修正。"
+        action_label = "修正维护位置"
+    elif "没找到「" in warn:
+        location = f"{rel} 正文一级小节（##）"
+        how_to = "如需要可按固定模板补全该建议小节；若本篇有意精简也可直接忽略（不影响体检通过）。"
+        action_label = "补全建议小节"
+    else:
+        location = rel
+        how_to = "点击「打开源文件」查看，或交由助手核对后完善。"
+        action_label = "处理提示"
+
+    return {
+        "text": warn,
+        "location": location,
+        "how_to": how_to,
+        "prompt": _protocol_warning_prompt(rel, warn),
+        "action_label": action_label,
+        "is_legacy_changelog": is_legacy,
+    }
+
+
+def _build_protocol_row(
+    entry: dict,
+    gs_dir: Path,
+    series_name: str,
+    problems: list[dict[str, str]],
+    tips: list[dict[str, Any]],
+) -> dict:
+    p: Path = entry["path"]
+    rel = lab_protocol._display(p, gs_dir)
+    file_uri = _to_file_uri(p)
+    text = p.read_text(encoding="utf-8")
+    errors, warnings, fields = lab_protocol.check_one(p, gs_dir)
+    title = p.stem
+    for line in text.splitlines():
+        if line.startswith("# "):
+            title = line[2:].strip()
+            break
+    for err in errors:
+        msg = f"组内标准「{rel}」：{err}"
+        _, prompt = _classify_problem(msg)
+        problems.append(
+            {
+                "module": "protocols",
+                "text": msg,
+                "prompt": prompt,
+                "file_uri": file_uri,
+            }
+        )
+    warn_items = []
+    for warn in warnings:
+        info = _describe_protocol_warning(text, rel, warn)
+        tips.append(
+            {
+                "module": "protocols",
+                "text": f"组内标准「{rel}」：{warn}",
+                "location": info["location"],
+                "how_to": info["how_to"],
+                "action_label": info["action_label"],
+                "prompt": info["prompt"],
+                "file_uri": file_uri,
+            }
+        )
+        warn_items.append(info)
+    return {
+        "series": series_name,
+        "order_index": entry["order_index"],
+        "order_label": entry["order_label"],
+        "stage": entry["stage"],
+        "path": rel,
+        "name": p.stem,
+        "title": title,
+        "version": fields.get("版本", "—"),
+        "date": fields.get("日期", "—"),
+        "status": fields.get("文件状态", "—"),
+        "scope": fields.get("适用范围", "—"),
+        "one_line": fields.get("一句话标准", "—").replace("**", ""),
+        "errors": errors,
+        "warnings": warnings,
+        "warning_items": warn_items,
+        "file_uri": file_uri,
+    }
+
+
+def _collect_protocols(cfg: dict) -> tuple[list[dict[str, str]], list[dict[str, str]], dict]:
     gs_dir: Path = cfg["paths"]["group_standards"]
-    problems: list[str] = []
-    tips: list[str] = []
-    rows: list[dict] = []
+    problems: list[dict[str, str]] = []
+    tips: list[dict[str, str]] = []
+    series_out: list[dict] = []
+    standalone_out: list[dict] = []
+    all_rows: list[dict] = []
+
     if gs_dir.exists():
-        for p in lab_protocol.protocol_files(gs_dir):
-            rel = lab_protocol._display(p, gs_dir)
-            text = p.read_text(encoding="utf-8")
-            errors, warnings, fields = lab_protocol.check_one(p, gs_dir)
-            title = p.stem
-            for line in text.splitlines():
-                if line.startswith("# "):
-                    title = line[2:].strip()
-                    break
-            for err in errors:
-                problems.append(f"组内标准「{rel}」：{err}")
-            for warn in warnings:
-                tips.append(f"组内标准「{rel}」：{warn}")
-            rows.append(
+        discovered = lab_protocol.discover_series(gs_dir)
+        for s in discovered["series"]:
+            s_name = s["name"]
+            doc = s["doc"]
+            doc_uri = _to_file_uri(doc["path"]) if doc else ""
+            doc_name = doc["path"].name if doc else ""
+            doc_rel = doc["rel"] if doc else ""
+
+            s_rows = [
+                _build_protocol_row(entry, gs_dir, s_name, problems, tips)
+                for entry in s["protocols"]
+            ]
+            all_rows.extend(s_rows)
+
+            for err in s["errors"]:
+                problems.append(
+                    {
+                        "module": "protocols",
+                        "text": err,
+                        "prompt": (
+                            f'请按 lab-ops 先跑 lab_guard.py，核对系列说明文档「{doc_rel}」中'
+                            f"引用但目录里不存在的条目，经我确认后修正：{err}"
+                        ),
+                        "file_uri": doc_uri,
+                    }
+                )
+            for warn in s["warnings"]:
+                if not doc:
+                    w_prompt = (
+                        f'请按 lab-ops 先跑 lab_guard.py，再用 lab_protocol.py series new --name "{s_name}" '
+                        f"为系列「{s_name}」生成系列说明文档（自动收录现有 Protocol 并统一顺序）。"
+                    )
+                    w_loc = f"系列目录 {s_name}/（当前含 {len(s_rows)} 份 Protocol，尚无 00-说明-*.md）"
+                    w_how = "点击下方按钮让助手运行 lab_protocol.py series new 自动生成系列总纲并收录现有 Protocol。"
+                    w_label = "生成系列说明"
+                else:
+                    w_prompt = (
+                        f'请按 lab-ops 先跑 lab_guard.py，将新增的组内标准同步登记到系列说明文档'
+                        f'「{doc_rel}」的目录表与变更记录中，确认后写入：{warn}'
+                    )
+                    w_loc = f"系列说明文档 {doc_rel} 第 3 节目录表"
+                    w_how = "点击下方按钮让助手把新增 Protocol 同步登记到目录表与变更记录，或打开系列说明手动补一行。"
+                    w_label = "同步系列说明"
+                tips.append(
+                    {
+                        "module": "protocols",
+                        "text": warn,
+                        "location": w_loc,
+                        "how_to": w_how,
+                        "action_label": w_label,
+                        "prompt": w_prompt,
+                        "file_uri": doc_uri,
+                    }
+                )
+
+            series_out.append(
                 {
-                    "path": rel,
-                    "name": p.stem,
-                    "title": title,
-                    "version": fields.get("版本", "—"),
-                    "date": fields.get("日期", "—"),
-                    "status": fields.get("文件状态", "—"),
-                    "scope": fields.get("适用范围", "—"),
-                    "one_line": fields.get("一句话标准", "—").replace("**", ""),
-                    "errors": errors,
-                    "warnings": warnings,
-                    "file_uri": _to_file_uri(p),
+                    "name": s_name,
+                    "title": doc["title"] if doc else s_name,
+                    "has_doc": doc is not None,
+                    "doc_name": doc_name,
+                    "doc_path": doc_rel,
+                    "doc_uri": doc_uri,
+                    "version": doc["version"] if doc else "",
+                    "date": doc["date"] if doc else "",
+                    "scope": doc["scope"] if doc else "",
+                    "one_line": doc["one_line"] if doc else "",
+                    "unlisted": list(s["unlisted"]),
+                    "ghosts": list(s["ghosts"]),
+                    "errors": list(s["errors"]),
+                    "warnings": list(s["warnings"]),
+                    "rows": s_rows,
                 }
             )
-    return problems, tips, {"dir": str(gs_dir), "exists": gs_dir.exists(), "rows": rows}
+
+        for entry in discovered["standalone"]:
+            row = _build_protocol_row(entry, gs_dir, "", problems, tips)
+            standalone_out.append(row)
+            all_rows.append(row)
+
+    return problems, tips, {
+        "dir": str(gs_dir),
+        "exists": gs_dir.exists(),
+        "series": series_out,
+        "standalone": standalone_out,
+        "rows": all_rows,
+    }
 
 
 def build_snapshot(
@@ -367,7 +552,15 @@ def build_snapshot(
     equip_problems, equip_tips, equipment = _collect_equipment(cfg, as_of, effective_today)
     proto_problems, proto_tips, protocols = _collect_protocols(cfg)
 
-    raw_problems = (
+    file_uri_by_mod = {
+        "people": _to_file_uri(cfg["paths"]["team"]),
+        "projects": _to_file_uri(cfg["paths"]["projects_index"]),
+        "ideas": _to_file_uri(cfg["paths"]["ideas"]),
+        "equipment": _to_file_uri(cfg["paths"]["equipment"]),
+        "structure": _to_file_uri(cfg["config_file"]),
+    }
+
+    raw_problems: list[Any] = (
         structure_problems
         + people_raw["problems"]
         + proj_problems
@@ -376,15 +569,56 @@ def build_snapshot(
         + proto_problems
     )
     dedup_problems = []
-    seen = set()
+    seen_problems = set()
     for p in raw_problems:
-        if p in seen:
-            continue
-        seen.add(p)
-        mod, prompt = _classify_problem(p)
-        dedup_problems.append({"module": mod, "text": p, "prompt": prompt})
+        if isinstance(p, dict):
+            text = p["text"]
+            if text in seen_problems:
+                continue
+            seen_problems.add(text)
+            dedup_problems.append(
+                {
+                    "module": p["module"],
+                    "text": text,
+                    "prompt": p["prompt"],
+                    "file_uri": p.get("file_uri") or file_uri_by_mod.get(p["module"], ""),
+                }
+            )
+        else:
+            if p in seen_problems:
+                continue
+            seen_problems.add(p)
+            mod, prompt = _classify_problem(p)
+            dedup_problems.append(
+                {
+                    "module": mod,
+                    "text": p,
+                    "prompt": prompt,
+                    "file_uri": file_uri_by_mod.get(mod, ""),
+                }
+            )
 
-    all_tips = equip_tips + proto_tips
+    equip_uri = _to_file_uri(cfg["paths"]["equipment"])
+    wrapped_equip_tips = [
+        {
+            "module": "equipment",
+            "text": tip,
+            "location": "设备主台账 equipment/EQUIPMENT.md",
+            "how_to": "点击「打开源文件」核对对应设备的上次/下次日期，或点下方按钮让助手帮你核查；若周期属有意设定可直接保留。",
+            "action_label": "核对设备周期",
+            "prompt": f"请按 lab-ops 核对这条设备周期提示（如有依据可保留原值）：{tip}",
+            "file_uri": equip_uri,
+        }
+        for tip in equip_tips
+    ]
+    all_tips = []
+    seen_tips = set()
+    for tip_item in wrapped_equip_tips + proto_tips:
+        t_text = tip_item["text"]
+        if t_text in seen_tips:
+            continue
+        seen_tips.add(t_text)
+        all_tips.append(tip_item)
     mode = cfg["collaboration"]["mode"]
 
     return {
@@ -418,6 +652,8 @@ def build_snapshot(
             "equipment_due": equipment["summary"]["due"],
             "equipment_repair": len(equipment["summary"]["in_repair"]),
             "protocols": len(protocols["rows"]),
+            "protocol_series": len(protocols["series"]),
+            "protocol_standalone": len(protocols["standalone"]),
             "problems": len(dedup_problems),
             "tips": len(all_tips),
         },
@@ -440,6 +676,7 @@ def format_markdown_summary(snap: dict[str, Any]) -> str:
         )
     meta = snap["meta"]
     c = snap["counts"]
+    series_tail = f"（{c['protocol_series']} 个系列）" if c.get("protocol_series", 0) > 0 else ""
     lines = [
         f"# Lab Ops 实验室只读快照（口径 {meta['as_of']} · 学年 {meta['school_year']}）",
         "",
@@ -450,7 +687,7 @@ def format_markdown_summary(snap: dict[str, Any]) -> str:
             f"在研课题 **{c['projects']}** 个（已结题 {c['projects_closed']}） · "
             f"灵感 **{c['ideas_total']}** 条（待判 {c['ideas_pending']}） · "
             f"设备 **{c['equipment_total']}** 台（到期 {c['equipment_due']}） · "
-            f"组内标准 **{c['protocols']}** 份"
+            f"组内标准 **{c['protocols']}** 份{series_tail}"
         ),
         "",
     ]
@@ -467,7 +704,10 @@ def format_markdown_summary(snap: dict[str, Any]) -> str:
         lines.append(f"## 仅供参考（{len(snap['tips'])} 项）")
         lines.append("")
         for tip in snap["tips"]:
-            lines.append(f"- {tip}")
+            if isinstance(tip, dict):
+                lines.append(f"- [{tip['module']}] {tip['text']}")
+            else:
+                lines.append(f"- {tip}")
         lines.append("")
     return "\n".join(lines).strip()
 

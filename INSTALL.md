@@ -20,6 +20,11 @@
 
 插件自带 `plugin.json`、图标 `assets/logo.svg`、插件级守则 `rules/AGENTS.md`、零依赖本地只读看板（`mcp_config.json` + `mcp/`）以及内嵌的 `skills/lab-ops/`，可在插件面板一键启停，并从右侧边栏（`+`）或左侧导航栏直接打开 **Lab Ops** 看板浏览五套记录（只读，不直接写盘；macOS/Linux 若系统仅有 `python3` 命令，可将 `mcp_config.json` 中的 `"command": "python"` 改为 `"python3"`）。
 
+**看板入口与两级开关**（安装后不会默认自动弹窗）：
+
+- **两级开关**：插件总开关在 **Customizations / Plugins** 中的 `lab-ops`；看板单独开关与重启在右上角 **Additional Options（`...`）→ MCP Servers** 中的 `lab-ops_dashboard`（关闭看板不影响技能与 Python 脚本使用）。
+- **三个固定入口**（`lab-ops_dashboard` 连接后显示）：① 右侧边栏顶部的 **`+`** → **Lab Ops**（可一键发消息回当前对话）；② 左侧导航栏 **Lab Ops**（全页视图；全局安装到 `~/.gemini/config/plugins/lab-ops/` 后才会跨工作区常驻）；③ 直接在对话里说「打开 Lab Ops 看板」。若重启后入口消失，先到 `... → MCP Servers` 确认 `lab-ops_dashboard` 已开启并点一次 Refresh / Restart。
+
 **单技能模式**：如果只想按单技能使用，把 `skills/lab-ops/`（或解压 `lab-ops-v<版本>-skill.zip`）放到 `~/.gemini/config/skills/lab-ops/` 或工作区 `.agents/skills/lab-ops/`。
 
 ## 装到 DeepSeek Harness（DSH）
@@ -143,8 +148,18 @@ v2.0 将主仓库根升级为插件标准布局（`plugin.json` + `skills/lab-op
 - **使用 Release Zip 安装的 Skill 用户（DSH / Codex / 其他平台）**：下载新版 `lab-ops-v<版本>-skill.zip`（与 v1.x 完全相同的扁平结构）覆盖原技能目录即可；已有脚本路径与定时任务全部无需修改。
 - **以前直接 `git clone` 到 `~/.dsh/skills/lab-ops/` 并习惯 `git pull` 的老用户**：
   - `main` 分支的 `SKILL.md` 与 `scripts/` 已移至 `skills/lab-ops/` 下，直接 `git pull` 会导致技能根找不到 `SKILL.md`、定时任务里的 `scripts/` 路径失效；
-  - 建议改用 Release 里的 `lab-ops-v<版本>-skill.zip`，或把仓库迁到独立目录后将 `skills/lab-ops/` 软链/复制到技能目录（若后续仓库提供扁平 `skill` 分支，切到该分支即可继续 `git pull`）。
-- **从旧独立 Skill 切到 Google Antigravity 插件的用户**：安装到 `~/.gemini/config/plugins/lab-ops/` 后，请删掉原先手动放进 `~/.gemini/config/skills/lab-ops/` 的旧副本，避免同名 Skill 遮蔽新版。
+  - 可直接切换到仓库同步维护的扁平 `skill` 分支继续 `git pull`（由 `v1.3` 平滑快进）：
+    ```bash
+    cd ~/.dsh/skills/lab-ops
+    git fetch origin skill
+    git checkout -B skill origin/skill
+    ```
+  - 新克隆扁平 Skill 版时直接指定分支即可：
+    ```bash
+    git clone -b skill https://github.com/ctsien-neuro/lab-ops.git ~/.dsh/skills/lab-ops
+    ```
+  - 也可改用 Release 里的 `lab-ops-v<版本>-skill.zip`，或把主仓库迁到独立目录后将 `skills/lab-ops/` 软链/复制到技能目录。
+- **同一个宿主软件内只装一份（二选一）**：在 Google Antigravity 中，插件包已完整包含 `skills/lab-ops/`，安装到 `~/.gemini/config/plugins/lab-ops/` 后请删掉原先手动放进 `~/.gemini/config/skills/lab-ops/` 的旧副本，也不要把工作区测试副本 `.agents/plugins/lab-ops/` 与全局插件同时保留，避免同名 Skill 遮蔽新版。
 
 ## 别处实验室要改什么
 

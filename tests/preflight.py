@@ -85,6 +85,7 @@ SKILL_CORE_FILES = [
     "assets/templates/projects/_template/01-档案.md",
     "assets/templates/projects/_template/02-协议-模板.md",
     "assets/templates/group-protocol.md",
+    "assets/templates/group-protocol-series.md",
 ]
 
 # 插件包与独立 Skill 包共用的顶层文档与开源许可
@@ -148,6 +149,8 @@ REPO_ONLY_ALLOWED = {
     "docs/showcase/codex/zh/04-idea-inbox.png",
     "docs/showcase/codex/zh/05-equipment-due.png",
     "docs/showcase/codex/zh/06-group-protocol.png",
+    "docs/showcase/dashboard/01-overview.png",
+    "docs/showcase/dashboard/02-protocol-series.png",
 }
 
 # 仅在 repo 模式下允许以“未被 git 跟踪”状态存在的本机开发目录；dist 模式下严禁出现

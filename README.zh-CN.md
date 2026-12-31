@@ -36,6 +36,14 @@
 | --- | --- |
 | ![设备到期](docs/showcase/codex/zh/05-equipment-due.png) | ![组内标准 Protocol](docs/showcase/codex/zh/06-group-protocol.png) |
 
+### 插件离线只读看板（Google Antigravity）
+
+> 由真实 `mcp/dashboard.html` 离线渲染，演示数据全部虚构（`~/demo-lab`），零外链、零联网。
+
+| 总览与可执行引导 | 组内标准 Protocol 系列视图 |
+| --- | --- |
+| ![看板总览与可执行引导](docs/showcase/dashboard/01-overview.png) | ![组内标准 Protocol 系列视图](docs/showcase/dashboard/02-protocol-series.png) |
+
 ## 它不做什么
 
 - 不替你做判断。它管记录，不管人。
@@ -47,10 +55,12 @@
 仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页同时提供两份最小运行包：`lab-ops-v2.0-google-plugin.zip` 与 `lab-ops-v2.0-skill.zip`；也可以 `git clone`）。
 
 - **作为插件使用（含离线只读看板，Google Antigravity / Codex）**：直接把本仓库根目录（或解压 `lab-ops-v2.0-google-plugin.zip`）放到 `~/.gemini/config/plugins/lab-ops/`（或工作区 `.agents/plugins/lab-ops/`），或在 Codex 中作为本地插件目录加载。在 Google Antigravity 中可从右侧边栏（`+`）或左侧导航栏直接打开 **Lab Ops** 看板一览五套记录。
-- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v2.0-skill.zip`（或复制本仓库里的 `skills/lab-ops/`）到对应平台的技能目录，例如：
+- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v2.0-skill.zip`（或复制本仓库里的 `skills/lab-ops/`，或 `git clone -b skill` 克隆扁平 `skill` 分支）到对应平台的技能目录，例如：
   - DeepSeek Harness：`~/.dsh/skills/lab-ops/`
   - Google Antigravity（单技能模式）：`~/.gemini/config/skills/lab-ops/`
   - Codex：`~/.codex/skills/lab-ops/`（或项目内 `.codex/skills/lab-ops/`）
+
+> **同一宿主软件内二选一**：插件包已内含完整 Skill，装了插件就不要再单独装一份 Skill 版 `lab-ops`，避免同名冲突与版本遮蔽。惯用 `git pull` 的 v1.x 老用户可直接切到扁平 `skill` 分支（`git fetch origin skill && git checkout -B skill origin/skill`）。
 
 只要求 Python 3.8+，无第三方依赖。也可以完全不用 agent，直接跑脚本。
 
@@ -80,10 +90,10 @@ skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill�
   assets/templates/         空模板、课题目录骨架与组内标准模板
 QUICKSTART.md               人读的：一页上手
 INSTALL.md                  安装（插件与 Skill） / 接管 / 升级 / 分发前检查
-tests/                      smoke.py（51 条，覆盖全部五个模块、只读 MCP 看板与双目标白名单打包）、
+tests/                      smoke.py（57 条，覆盖全部五个模块、协议系列、只读 MCP 看板、双目标白名单打包与 skill 分支同步）、
                             preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
                             pack_dist.py（最小运行集双目标打包）
-docs/showcase/              Codex 桌面 App 风格演示图（虚构数据，分 zh/ 与 en/）
+docs/showcase/              Codex 桌面 App 风格演示图（zh/ 与 en/）及 v2.0 离线只读看板截图（dashboard/，虚构数据）
 docs/                       social-preview-1280x640.png（英文社交预览图）
 ```
 

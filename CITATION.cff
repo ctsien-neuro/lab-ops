@@ -3,7 +3,7 @@ message: If this tool is useful for your research, please cite it as follows.
 type: software
 title: "lab-ops — lab records in plain Markdown"
 version: 2.0
-date-released: 2026-12-30
+date-released: 2026-12-31
 license: MIT
 repository-code: https://github.com/ctsien-neuro/lab-ops
 url: https://github.com/ctsien-neuro/lab-ops

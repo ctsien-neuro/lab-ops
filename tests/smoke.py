@@ -795,6 +795,293 @@ def main() -> int:
             f"unconf={unconf_sc.get('configured')} rc_cdn={rc_cdn}\n{out_cdn[-400:]}",
         )
 
+        # 5. lab_protocol migrate：预览不改文件，--apply 转成四列表格且 check 零警告
+        mig_std = tmp / "migrate_std"
+        mig_dir = mig_std / "示例分类" / "02-协议-旧式变更示例"
+        mig_file = mig_dir / "02-协议-旧式变更示例.md"
+        legacy_proto_text = (
+            "# 旧式变更示例 Protocol\n\n"
+            "**Legacy Changelog Example Protocol**\n\n"
+            "| 字段 | 内容 |\n"
+            "| --- | --- |\n"
+            "| 版本 | v1.1 |\n"
+            "| 日期 | 2026-12-20 |\n"
+            "| 文件状态 | 现行版 |\n"
+            "| 维护位置 | `protocols/示例分类/02-协议-旧式变更示例/` |\n"
+            "| 适用范围 | 演示测试 |\n"
+            "| 关联示例 | 无 |\n"
+            "| 一句话标准 | **示例标准。** |\n\n"
+            "> 使用方式：仅供测试。\n\n"
+            "## 1. 目的与适用范围\n\n示例内容。\n\n"
+            "## 4. 标准流程\n\n示例步骤。\n\n"
+            "## 6. 质量检查清单\n\n- [ ] 检查项。\n\n"
+            "## 7. 常见错误\n\n示例错误。\n\n"
+            "## 变更记录\n\n"
+            "- **2026-12-10** v1：初稿。为什么：首次整理\n"
+            "- **2026-12-20** v1.1：补充判据。原因：复盘讨论\n"
+        )
+        write(mig_file, legacy_proto_text)
+        rc_prev, out_prev = run_protocol("migrate", "--standards-dir", str(mig_std), str(mig_file))
+        unchanged = mig_file.read_text(encoding="utf-8") == legacy_proto_text
+        rc_app, out_app = run_protocol("migrate", "--standards-dir", str(mig_std), str(mig_file), "--apply")
+        migrated_text = mig_file.read_text(encoding="utf-8")
+        rc_mchk, out_mchk = run_protocol("check", "--standards-dir", str(mig_std), str(mig_file))
+        case(
+            "lab_protocol migrate 预览不改文件，--apply 转成四列表格且 check 零警告",
+            rc_prev == 0
+            and unchanged
+            and "预览" in out_prev
+            and rc_app == 0
+            and "| 版本 | 日期 | 改了什么 | 为什么 |" in migrated_text
+            and "| v1 | 2026-12-10 | 初稿 | 首次整理 |" in migrated_text
+            and "| v1.1 | 2026-12-20 | 补充判据 | 复盘讨论 |" in migrated_text
+            and rc_mchk == 0
+            and "旧式写法" not in out_mchk,
+            f"prev={rc_prev} unchanged={unchanged} app={rc_app} chk={rc_mchk}\n{out_prev}\n{out_mchk}",
+        )
+
+        # 6. MCP open_dashboard 返回结构化 tips（含 module/prompt/file_uri）
+        tips_lab = tmp / "tips_lab"
+        shutil.copytree(base, tips_lab)
+        tips_proto = tips_lab / "protocols" / "示例分类" / "02-协议-旧式变更示例" / "02-协议-旧式变更示例.md"
+        write(tips_proto, legacy_proto_text)
+        tips_rpc = [
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "tools/call",
+                "params": {"name": "open_dashboard", "arguments": {"config_path": str(tips_lab)}},
+            })
+        ]
+        tips_proc = subprocess.run(
+            [PY, str(mcp_script)],
+            input="\n".join(tips_rpc) + "\n",
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        tips_resp = json.loads((tips_proc.stdout or "{}").splitlines()[0]) if (tips_proc.stdout or "").strip() else {}
+        tips_res = tips_resp.get("result", {})
+        tips_sc = tips_res.get("structuredContent", {})
+        tips_list = tips_sc.get("tips", [])
+        tips_md = (tips_res.get("content") or [{}])[0].get("text", "")
+        legacy_tip = next((t for t in tips_list if isinstance(t, dict) and "旧式写法" in t.get("text", "")), None)
+        tips_proto_rows = tips_sc.get("protocols", {}).get("rows", [])
+        first_warn_item = (tips_proto_rows[0].get("warning_items") or [{}])[0] if tips_proto_rows else {}
+        case(
+            "MCP open_dashboard 返回结构化 tips（含 module/prompt/file_uri）",
+            tips_proc.returncode == 0
+            and legacy_tip is not None
+            and legacy_tip.get("module") == "protocols"
+            and "migrate" in legacy_tip.get("prompt", "")
+            and bool(legacy_tip.get("location"))
+            and bool(legacy_tip.get("how_to"))
+            and str(legacy_tip.get("file_uri", "")).startswith("file://")
+            and bool(first_warn_item.get("location"))
+            and bool(first_warn_item.get("how_to"))
+            and "- [protocols]" in tips_md,
+            f"rc={tips_proc.returncode} tip={legacy_tip}\nwarn_item={first_warn_item}\n{tips_md[:400]}",
+        )
+
+        # 7. 协议系列：series new 自动收录现有 Protocol，check 检测未登记(warn)与幽灵引用(ERROR)
+        ser_std = tmp / "series_std"
+        ser_std.mkdir(parents=True, exist_ok=True)
+        run_protocol("new", "--standards-dir", str(ser_std), "--category", "论文写作",
+                     "--name", "02-协议-摘要写作", "--title", "摘要写作 Protocol", "--date", "2026-12-10")
+        run_protocol("new", "--standards-dir", str(ser_std), "--category", "论文写作",
+                     "--name", "02-协议-引言框架", "--title", "引言框架 Protocol", "--date", "2026-12-11")
+        rc_snew, out_snew = run_protocol(
+            "series", "new", "--standards-dir", str(ser_std),
+            "--name", "论文写作", "--title", "论文写作系列总纲",
+            "--one-line", "从构思到投稿的通用写作规范", "--date", "2026-12-12",
+        )
+        ser_doc = ser_std / "论文写作" / "00-说明-论文写作.md"
+        doc_text = ser_doc.read_text(encoding="utf-8") if ser_doc.exists() else ""
+        # 新增一份未登记 Protocol → warn (rc 0)
+        run_protocol("new", "--standards-dir", str(ser_std), "--category", "论文写作",
+                     "--name", "02-协议-投稿返修", "--title", "投稿返修 Protocol", "--date", "2026-12-13")
+        rc_sunlist, out_sunlist = run_protocol("check", "--standards-dir", str(ser_std))
+        # 追加一行不存在的幽灵引用 → ERROR (rc 1)
+        ser_doc.write_text(
+            doc_text.replace(
+                "| 2 |",
+                "| 9 | 幽灵项 | `02-协议-并不存在` | v1 | — |\n| 2 |",
+                1,
+            ),
+            encoding="utf-8",
+        )
+        rc_sghost, out_sghost = run_protocol("check", "--standards-dir", str(ser_std))
+        case(
+            "series new 生成系列说明并自动收录已有 Protocol，check 检测未登记与幽灵引用",
+            rc_snew == 0
+            and ser_doc.exists()
+            and "02-协议-摘要写作" in doc_text
+            and "02-协议-引言框架" in doc_text
+            and rc_sunlist == 0
+            and "尚未登记：02-协议-投稿返修" in out_sunlist
+            and rc_sghost == 1
+            and "02-协议-并不存在" in out_sghost,
+            f"snew={rc_snew} unlist={rc_sunlist} ghost={rc_sghost}\n{out_sunlist}\n{out_sghost}",
+        )
+
+        # 8. 系列内按说明表、文件内序号与编号前缀排序，且 ≥2 份缺说明文档仅非阻塞提示
+        ord_std = tmp / "order_std"
+        ord_std.mkdir(parents=True, exist_ok=True)
+        run_protocol("new", "--standards-dir", str(ord_std), "--category", "数据规范",
+                     "--name", "02-协议-02-归档规则", "--title", "归档规则 Protocol", "--date", "2026-12-10")
+        run_protocol("new", "--standards-dir", str(ord_std), "--category", "数据规范",
+                     "--name", "02-协议-01-命名规则", "--title", "命名规则 Protocol", "--date", "2026-12-10")
+        run_protocol("new", "--standards-dir", str(ord_std), "--category", "数据规范",
+                     "--name", "02-协议-总览索引", "--title", "总览索引 Protocol", "--order", "0", "--date", "2026-12-10")
+        rc_ochk, out_ochk = run_protocol("check", "--standards-dir", str(ord_std))
+        rc_olist, out_olist = run_protocol("list", "--standards-dir", str(ord_std))
+        pos_meta = out_olist.find("02-协议-总览索引")
+        pos_01 = out_olist.find("02-协议-01-命名规则")
+        pos_02 = out_olist.find("02-协议-02-归档规则")
+        case(
+            "系列内按说明表、文件内序号与编号前缀排序，且 ≥2 份缺说明文档仅非阻塞提示",
+            rc_ochk == 0
+            and "建议新建系列说明文档" in out_ochk
+            and rc_olist == 0
+            and 0 <= pos_meta < pos_01 < pos_02,
+            f"ochk={rc_ochk} pos=({pos_meta},{pos_01},{pos_02})\n{out_ochk}\n{out_olist}",
+        )
+
+        # 9. MCP open_dashboard 按系列聚合组内标准并输出系列元数据与排序
+        ser_lab = tmp / "ser_lab"
+        shutil.copytree(base, ser_lab)
+        ser_cfg = str(ser_lab / "lab.config.json")
+        run_protocol("new", "--config", ser_cfg, "--category", "论文写作",
+                     "--name", "02-协议-初稿结构", "--title", "初稿结构 Protocol", "--date", "2026-12-10")
+        run_protocol("new", "--config", ser_cfg, "--category", "论文写作",
+                     "--name", "02-协议-摘要定稿", "--title", "摘要定稿 Protocol", "--date", "2026-12-11")
+        run_protocol("series", "new", "--config", ser_cfg, "--name", "论文写作",
+                     "--title", "论文写作系列", "--one-line", "统一论文撰写流程", "--date", "2026-12-12")
+        run_protocol("new", "--config", ser_cfg, "--name", "02-协议-独立示例",
+                     "--title", "独立示例 Protocol", "--date", "2026-12-12")
+        ser_rpc = [
+            json.dumps({
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {"name": "open_dashboard", "arguments": {"config_path": str(ser_lab)}},
+            })
+        ]
+        ser_proc = subprocess.run(
+            [PY, str(mcp_script)],
+            input="\n".join(ser_rpc) + "\n",
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        ser_resp = json.loads((ser_proc.stdout or "{}").splitlines()[0]) if (ser_proc.stdout or "").strip() else {}
+        ser_sc = ser_resp.get("result", {}).get("structuredContent", {})
+        ser_proto = ser_sc.get("protocols", {})
+        ser_items = ser_proto.get("series", [])
+        ser_md = (ser_resp.get("result", {}).get("content") or [{}])[0].get("text", "")
+        case(
+            "MCP open_dashboard 按系列聚合组内标准并输出系列元数据与排序",
+            ser_proc.returncode == 0
+            and ser_sc.get("counts", {}).get("protocol_series") == 1
+            and ser_sc.get("counts", {}).get("protocol_standalone") == 1
+            and len(ser_items) == 1
+            and ser_items[0].get("has_doc") is True
+            and ser_items[0].get("name") == "论文写作"
+            and len(ser_items[0].get("rows", [])) == 2
+            and ser_items[0]["rows"][0].get("order_label") == "#1"
+            and "1 个系列" in ser_md,
+            f"counts={ser_sc.get('counts')} series={len(ser_items)}\n{ser_md[:400]}",
+        )
+
+        # 10. pack_dist --sync-skill-branch 在隔离 git 仓同步扁平 skill 分支并通过 skill-dist 体检
+        import stat
+        import tempfile as _tf
+
+        def _force_rm(func, path, _exc):
+            try:
+                os.chmod(path, stat.S_IWRITE)
+                func(path)
+            except OSError:
+                pass
+
+        with _tf.TemporaryDirectory(prefix="lab-ops-sb-smoke-") as _sb_root:
+            sb_base = Path(_sb_root)
+            sb_repo = sb_base / "skill_branch_repo"
+            sb_out = sb_base / "skill_branch_out"
+            sb_extract = sb_base / "skill_branch_extract"
+            shutil.copytree(
+                REPO,
+                sb_repo,
+                ignore=shutil.ignore_patterns(".git", ".agents", ".agent", "dist", ".lab-ops-smoke*", "__pycache__", "*.pyc"),
+            )
+            git_init_ok = subprocess.run(["git", "init", "-b", "main"], cwd=str(sb_repo), capture_output=True).returncode == 0
+            if not git_init_ok:
+                subprocess.run(["git", "init"], cwd=str(sb_repo), capture_output=True, check=False)
+            subprocess.run(["git", "config", "user.name", "Smoke Test"], cwd=str(sb_repo), capture_output=True, check=False)
+            smoke_git_email = "smoke" + "@" + "example.invalid"
+            subprocess.run(["git", "config", "user.email", smoke_git_email], cwd=str(sb_repo), capture_output=True, check=False)
+            subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=str(sb_repo), capture_output=True, check=False)
+            subprocess.run(["git", "add", "."], cwd=str(sb_repo), capture_output=True, check=False)
+            sb_commit = subprocess.run(["git", "commit", "-m", "init"], cwd=str(sb_repo), capture_output=True)
+            sb_pack = subprocess.run(
+                [PY, str(REPO / "tests" / "pack_dist.py"), "--source", str(sb_repo),
+                 "--format", "skill", "--out", str(sb_out), "--sync-skill-branch"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            sb_ls = subprocess.run(
+                ["git", "-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", "skill"],
+                cwd=str(sb_repo),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            sb_files = {line.strip() for line in (sb_ls.stdout or "").splitlines() if line.strip()}
+            sb_extract.mkdir(parents=True, exist_ok=True)
+            sb_tar = sb_base / "skill_branch.tar"
+            sb_arch = subprocess.run(
+                ["git", "archive", "--format=tar", "-o", str(sb_tar), "skill"],
+                cwd=str(sb_repo),
+                capture_output=True,
+            )
+            if sb_arch.returncode == 0 and sb_tar.exists():
+                import tarfile
+                with tarfile.open(sb_tar, "r") as tf:
+                    tf.extractall(sb_extract)
+            sb_pref = subprocess.run(
+                [PY, str(REPO / "tests" / "preflight.py"), "--variant", "public",
+                 "--target", "skill-dist", "--root", str(sb_extract)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            sys.path.insert(0, str(REPO / "tests"))
+            import preflight as _preflight_mod
+            sb_expected = set(_preflight_mod.SKILL_DIST_FILES)
+            shutil.rmtree(sb_repo / ".git", onerror=_force_rm)
+            case(
+                "pack_dist --sync-skill-branch 同步精确扁平 skill 分支并通过 skill-dist 体检",
+                sb_commit.returncode == 0
+                and sb_pack.returncode == 0
+                and sb_ls.returncode == 0
+                and sb_files == sb_expected
+                and sb_arch.returncode == 0
+                and sb_pref.returncode == 0,
+                f"commit={sb_commit.returncode} pack={sb_pack.returncode} ls={sb_ls.returncode} "
+                f"diff={sorted(sb_files ^ sb_expected)} pref={sb_pref.returncode}\n"
+                f"{sb_pack.stdout}\n{sb_pref.stdout}",
+            )
+
     finally:
         if args.keep:
             print(f"\n保留测试产物：{tmp}")

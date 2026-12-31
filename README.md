@@ -36,6 +36,14 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 | --- | --- |
 | ![Equipment due](docs/showcase/codex/en/05-equipment-due.png) | ![Group Protocol](docs/showcase/codex/en/06-group-protocol.png) |
 
+### Offline read-only Plugin Dashboard (Google Antigravity)
+
+> Rendered directly from `mcp/dashboard.html` with 100% fictional data (`~/demo-lab`). The dashboard UI is currently in Chinese. Zero external network calls or CDNs.
+
+| Overview & actionable hints | Group Protocol Series view |
+| --- | --- |
+| ![Dashboard overview and actionable hints](docs/showcase/dashboard/01-overview.png) | ![Group Protocol Series view](docs/showcase/dashboard/02-protocol-series.png) |
+
 ## What it does not do
 
 - It does not make decisions for you. It keeps records; it doesn't manage people.
@@ -47,7 +55,9 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship both minimal-runtime zips — `lab-ops-v2.0-google-plugin.zip` and `lab-ops-v2.0-skill.zip`; `git clone` works too).
 
 - **As a plugin with offline read-only Dashboard (Google Antigravity / Codex)**: put the repository root (or the extracted `lab-ops-v2.0-google-plugin.zip`) into `~/.gemini/config/plugins/lab-ops/` (or `.agents/plugins/lab-ops/` in a workspace), or load it as a local plugin directory in Codex. In Google Antigravity, open **Lab Ops** from the side pane (`+`) or left sidebar to browse all five record books in a read-only offline view.
-- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v2.0-skill.zip` — or copy `skills/lab-ops/` from this repo — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
+- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v2.0-skill.zip` — or copy `skills/lab-ops/` from this repo, or clone the flat `skill` branch via `git clone -b skill` — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
+
+> **Install one copy per host app**: the plugin bundle already includes `skills/lab-ops/`, so install either the plugin OR the standalone Skill in the same host — not both. Existing v1.x `git clone` users can stay on flat `git pull` updates by running `git fetch origin skill && git checkout -B skill origin/skill`.
 
 Requires Python 3.8+ only; no third-party dependencies. You can also run the scripts without an agent.
 
@@ -77,10 +87,10 @@ skills/lab-ops/             single-source standalone Agent Skill:
   assets/templates/         empty templates, project skeleton, group-protocol template
 QUICKSTART.md               one-page hands-on guide for PIs
 INSTALL.md                  install (plugin & skill) / adopt / upgrade / pre-release checks
-tests/                      smoke.py (51 cases, covers all five modules, MCP dashboard, and dual-target packaging),
+tests/                      smoke.py (57 cases, covers all five modules, Protocol Series, MCP dashboard, dual-target packaging, and skill branch sync),
                             preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
                             pack_dist.py (minimal allowlist packager for skill & Google plugin)
-docs/showcase/              Codex desktop-style demo screens (fictional data) — zh/ and en/
+docs/showcase/              Codex desktop-style demo screens (zh/ and en/) and v2.0 offline dashboard screenshots (dashboard/, fictional data)
 docs/                       social-preview-1280x640.png
 ```
 

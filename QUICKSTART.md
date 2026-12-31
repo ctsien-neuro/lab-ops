@@ -111,4 +111,4 @@ python scripts/lab_check.py --json   # 给定时任务用
 | 数字对不上 | 先看「来源」是不是另一个实验室的配置 |
 | 想改规矩 | `lab.config.json`：学制、协作模式、路径 |
 
-改完脚本要验证的话，跑 `python tests/smoke.py`（51 条，全绿才发布）。
+改完脚本要验证的话，跑 `python tests/smoke.py`（56 条，全绿才发布）。
