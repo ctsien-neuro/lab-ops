@@ -73,12 +73,12 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 
 Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship 5 minimal-runtime allowlist zips — one standalone Skill zip plus four native plugin zips with the shared offline read-only graphical dashboard; `git clone` works too).
 
-| Platform | Plugin package (with offline Dashboard) | Standalone Skill / CLI fallback |
-| --- | --- | --- |
-| **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip` (native `plugin.json` + SEP-1865 `ui://` side pane & sidebar) | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
-| **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip` (`.codex-plugin/plugin.json` + `.mcp.json` using `"cwd": "."`) | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
-| **Tencent WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip` (`.codebuddy-plugin/plugin.json` + `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`) | `lab-ops-v2.1-skill.zip` → extract to `~/.workbuddy/skills/lab-ops/` (avoid zip uploader) |
-| **DeepSeek Harness (DSH)** | `lab-ops-v2.1-dsh-plugin.zip` or `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (Cordis Web UI sidebar) | `lab-ops-v2.1-skill.zip` or `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
+| Platform | Plugin package (with offline Dashboard) | Dashboard entrypoint & host compatibility | Standalone Skill / CLI fallback |
+| --- | --- | --- | --- |
+| **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip` (`plugin.json` + SEP-1865 `ui://`) | Full native support: persistent left sidebar, side pane (`+`), and in-chat | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
+| **DeepSeek Harness (DSH)** | `lab-ops-v2.1-dsh-plugin.zip` or `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` | Full native support: persistent Cordis Web UI left sidebar | `lab-ops-v2.1-skill.zip` or `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
+| **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip` (`.codex-plugin/plugin.json` + `.mcp.json` using `"cwd": "."`) | Native plugin: MCP Apps (`ui://`) dashboard (CLI fallback: `--serve --open`) | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
+| **Tencent WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip` (`.codebuddy-plugin/plugin.json` + `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`) | Basic plugin support (host-side limits): core features & dashboard work, but **no persistent/pinned sidebar panel** (in-chat only, or `--serve --open`); Windows enabling hits `settings.json` lock — see [INSTALL.md](INSTALL.md) | `lab-ops-v2.1-skill.zip` → extract locally to `~/.workbuddy/skills/lab-ops/` (avoid 2-level zip uploader) |
 
 > **CLI-only hosts & `--serve` fallback**: on any terminal without an embedded UI panel, run `python mcp/lab_ops_mcp.py --serve --open` to launch the exact same offline read-only dashboard strictly on `127.0.0.1` (zero external network calls).
 >

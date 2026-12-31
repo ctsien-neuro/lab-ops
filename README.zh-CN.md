@@ -73,12 +73,12 @@
 
 仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页提供 5 份最小运行集白名单包——1 份通用 Skill 包 + 4 份原生插件包，均内置同一份离线只读图形看板；也可以 `git clone`）。
 
-| 平台 | 原生插件包（含离线只读图形看板） | 独立 Skill 包 / 兜底方案 |
-| --- | --- | --- |
-| **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip`（原生 `plugin.json` + SEP-1865 `ui://` 侧边栏与全页） | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
-| **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip`（`.codex-plugin/plugin.json` + 使用 `"cwd": "."` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
-| **腾讯 WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip`（`.codebuddy-plugin/plugin.json` + 使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → 解压到 `~/.workbuddy/skills/lab-ops/`（勿用 zip 上传器） |
-| **DeepSeek Harness（DSH）** | `lab-ops-v2.1-dsh-plugin.zip` 或 `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（Cordis 侧边栏看板） | `lab-ops-v2.1-skill.zip` 或 `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
+| 平台 | 原生插件包（含离线只读图形看板） | 看板形态与宿主兼容性 | 独立 Skill 包 / 兜底方案 |
+| --- | --- | --- | --- |
+| **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip`（`plugin.json` + SEP-1865 `ui://`） | 完整原生支持：常驻左侧导航栏、右侧边栏（`+`）与对话唤起 | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
+| **DeepSeek Harness（DSH）** | `lab-ops-v2.1-dsh-plugin.zip` 或 `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` | 完整原生支持：Cordis Web UI 常驻左侧导航栏 | `lab-ops-v2.1-skill.zip` 或 `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
+| **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip`（`.codex-plugin/plugin.json` + 使用 `"cwd": "."` 的 `.mcp.json`） | 原生插件支持：MCP Apps（`ui://`）看板（纯终端可用 `--serve --open`） | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
+| **腾讯 WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip`（`.codebuddy-plugin/plugin.json` + 使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`） | 基础插件支持（略受宿主限制）：核心五模块与看板功能完整，但**暂不支持常驻/固定侧边栏看板**（仅对话内唤起或 `--serve --open`）；Windows 启用遇 `settings.json` 锁，详见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md) | `lab-ops-v2.1-skill.zip` → 本地解压到 `~/.workbuddy/skills/lab-ops/`（勿用 2 层 zip 上传器） |
 
 > **纯命令行宿主与 `--serve` 兜底**：在无内嵌 UI 面板的终端中，可执行 `python mcp/lab_ops_mcp.py --serve --open`，仅绑定 `127.0.0.1` 打开同一份零外网离线只读看板。
 >

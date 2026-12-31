@@ -83,7 +83,7 @@ dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"
 
 - **安装方式**：从 GitHub Releases 下载 `lab-ops-v<版本>-workbuddy-plugin.zip`（含 `.codebuddy-plugin/plugin.json`、使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`、`mcp/`、`assets/logo.svg` 与 `skills/lab-ops/`），或直接把本仓库 GitHub 链接发给 WorkBuddy 协助安装。
 - **Windows 下启用时的 `settings.json` 占用提示**：`WorkBuddy-app.exe` 运行期间会对 `~/.workbuddy/settings.json` 持独占文件锁——这是宿主软件的正常保护机制，并非插件报错。若助手安装完成后提示需要收尾启用，只需从系统托盘完全退出 WorkBuddy 再执行启用脚本，**或**直接重启 WorkBuddy 后在插件页手动打开 `lab-ops` 开关（首次连接 `lab-ops-dashboard` MCP 服务时点「信任 / 允许」即可）。
-- **打开图形看板**：WorkBuddy 的离线图形看板是在**对话会话内唤起**的（在任意对话中发送「打开 Lab Ops 看板」即可内嵌渲染）；与 Google Antigravity 不同，WorkBuddy 暂不提供插件常驻左侧导航入口。如需常驻独立全屏看板窗口与 WorkBuddy 并排使用，可在终端执行：
+- **宿主兼容性说明（暂不支持常驻固定栏看板）**：核心五模块与离线图形看板功能本身均完整可用，但受 WorkBuddy 自身宿主机制限制，其插件展示兼容性略弱于其他几家——**暂不支持在左侧/固定栏常驻展示看板**，只能在**对话会话内唤起**（在任意对话中发送「打开 Lab Ops 看板」即可内嵌渲染）。如需常驻独立全屏看板窗口与 WorkBuddy 并排使用，可在终端执行：
   ```bash
   python mcp/lab_ops_mcp.py --serve --open
   ```

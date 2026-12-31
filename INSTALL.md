@@ -83,7 +83,7 @@ Start a new session and `lab-ops` appears in the skills list. Core `scripts/` st
 
 - **Install**: download `lab-ops-v<ver>-workbuddy-plugin.zip` from GitHub Releases (contains `.codebuddy-plugin/plugin.json`, `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`, `mcp/`, `assets/logo.svg`, and `skills/lab-ops/`), or hand this GitHub URL directly to WorkBuddy.
 - **Windows `settings.json` lock when enabling**: while `WorkBuddy-app.exe` is running, WorkBuddy holds an exclusive Windows lock on `~/.workbuddy/settings.json` — this is normal host behavior, not a plugin error. If an agent-assisted install asks for a final enable step, fully quit WorkBuddy from the system tray and run its enable script, **or** simply restart WorkBuddy and toggle `lab-ops` **ON** in the Plugins UI (click **Trust** the first time the `lab-ops-dashboard` MCP server connects).
-- **Opening the Dashboard**: WorkBuddy invokes the offline graphical dashboard **inside chat sessions** (ask *"Open the Lab Ops dashboard"* in any chat); unlike Google Antigravity, WorkBuddy does not provide a persistent left-sidebar button for plugins. For a standalone full-window dashboard tab alongside WorkBuddy, run:
+- **Host compatibility note (no persistent sidebar panel)**: Core five-module workflows and the offline graphical dashboard work in full, but due to WorkBuddy's own host mechanism, plugin integration is slightly more limited than on the other supported hosts — WorkBuddy does **not** currently support a persistent/pinned sidebar dashboard panel. The dashboard is invoked **inside chat sessions** (ask *"Open the Lab Ops dashboard"* in any chat). For a persistent full-window dashboard tab alongside WorkBuddy, run:
   ```bash
   python mcp/lab_ops_mcp.py --serve --open
   ```

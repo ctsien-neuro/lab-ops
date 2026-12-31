@@ -85,7 +85,7 @@ agent 会按 `references/group-protocol.md` 的固定模板成文、命名，放
 - 「加个新生，叫……」→ 按模板补一行
 - 「这台离心机什么时候该维护」→ 查台账并算到期
 - 「把刚才讨论写成 protocol 并归档」→ 按固定模板成文、命名并存入组内标准目录
-- 「打开 Lab Ops 看板」→ 在 Google Antigravity 侧边栏或全页打开只读离线看板（语言默认跟随 `lab.config.json`，可在「目录 / 口径」抽屉中切换）
+- 「打开 Lab Ops 看板」→ 在支持的插件宿主中打开离线只读看板（Google Antigravity 与 DSH 支持常驻侧边栏/面板；Codex 支持 MCP Apps 看板；WorkBuddy 受宿主机制限制仅支持对话内唤起；任意环境均可用 `python mcp/lab_ops_mcp.py --serve --open`）。语言默认跟随 `lab.config.json`，可在「目录 / 口径」抽屉中切换。
 
 agent 会自己加载 `lab-ops` 技能、跑体检、按协作模式判断能不能写。
 
@@ -116,4 +116,4 @@ python scripts/lab_check.py --json   # 给定时任务用
 | 数字对不上 | 先看「来源」是不是另一个实验室的配置 |
 | 想改规矩或语言 | `lab.config.json`：学制、协作模式、路径、`language`（`zh` / `en`） |
 
-改完脚本要验证的话，跑 `python tests/smoke.py`（63 条，全绿才发布）。
+改完脚本要验证的话，跑 `python tests/smoke.py`（69 条，全绿才发布）。

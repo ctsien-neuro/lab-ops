@@ -84,7 +84,7 @@ No need to memorize commands — speak plainly:
 - "Add a new PhD student starting 2026-09" → appends a row from the template
 - "When is the centrifuge next due?" → checks ledger dates
 - "Turn our discussion into a versioned group Protocol" → drafts, names, and files it
-- "Open the Lab Ops dashboard" → opens the offline read-only Dashboard in Google Antigravity (follows `lab.config.json["language"]`; override inside **Scope / Settings**)
+- "Open the Lab Ops dashboard" → opens the offline read-only Dashboard in supported plugin hosts (persistent sidebar/panel on Google Antigravity and DSH; MCP Apps in Codex; in-chat only on WorkBuddy due to host limits; or `python mcp/lab_ops_mcp.py --serve --open` anywhere). Follows `lab.config.json["language"]` (override inside **Scope / Settings**).
 
 ## 4. Monthly / annual audit
 
@@ -111,4 +111,4 @@ It checks all five record books in one read-only pass: roster years and graduati
 | Numbers look wrong | Check `Source` to verify it points to the right lab |
 | Change rules or language | Edit `lab.config.json`: `academic`, `collaboration.mode`, `paths`, `language` (`en` / `zh`) |
 
-Run `python tests/smoke.py` (63 cases) after editing any script.
+Run `python tests/smoke.py` (69 cases) after editing any script.
