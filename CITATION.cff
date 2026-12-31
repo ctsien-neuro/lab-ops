@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If this tool is useful for your research, please cite it as follows.
+type: software
+title: "lab-ops — lab records in plain Markdown"
+version: 2.1
+date-released: 2026-12-31
+license: MIT
+repository-code: https://github.com/ctsien-neuro/lab-ops
+url: https://github.com/ctsien-neuro/lab-ops
+authors:
+  - family-names: Qian
+    given-names: Cheng
+    email: chengtsien@gmail.com
+    orcid: https://orcid.org/0000-0001-7573-3717
+keywords:
+  - lab-management
+  - markdown
+  - research-tools
+  - research-data-management
+abstract: >-
+  lab-ops is a plain-Markdown record kit for lab PIs with five equal record books — people,
+  projects, ideas, equipment, and versioned group Protocols — paired with zero-dependency
+  read-only validation scripts and an offline read-only plugin dashboard.

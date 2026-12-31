@@ -1,0 +1,5 @@
+# dsh-lab-ops bundle patch: inserts the dual-face Lab Ops plugin into the
+# DeepSeek Harness web profile (node routes + offline sidebar dashboard).
+- insert:
+    - id: lab-ops
+      name: dsh-lab-ops
