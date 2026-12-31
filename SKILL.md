@@ -76,7 +76,7 @@ python scripts/lab_init.py --root <实验室根目录> --dry-run   # 先看要�
 | **器** | 仪器、设备、维护、校准、故障（周期拿不准先跑 `scripts/lab_equip.py --name`） | `references/equipment.md` | `equipment/EQUIPMENT.md`、`scripts/lab_equip.py` |
 | **规** | 组内标准 Protocol（把刚才讨论写成 protocol 并归档、命名、改版、版本一览） | `references/group-protocol.md` | `protocols/`（或 `paths.group_standards`）、`scripts/lab_protocol.py` |
 | 权限 | 谁能改哪份文件 | `references/conventions.md`（协作模式一节） | `scripts/lab_guard.py` |
-| 看板 | 打开或浏览只读可视化看板（插件模式） | — | 调用 `lab-ops_dashboard` 的 `open_dashboard`；未连接时引导在 Antigravity 桌面 App（`左侧边栏 Plugins / Customizations → Installed → MCP Servers` 或在插件页开关 `lab-ops`）或 Antigravity IDE（`右上角 ... → MCP Servers`）启用/重启 `lab-ops_dashboard`，或退回 `scripts/lab_check.py` |
+| 看板 | 打开或浏览只读可视化看板（插件模式） | — | 调用 `lab-ops_dashboard` 的 `open_dashboard`；未连接时引导在 Antigravity 桌面 App（`左侧边栏 Plugins / Customizations → Installed → MCP Servers`）、Antigravity IDE（`右上角 ... → MCP Servers`）、DSH 侧边栏（`Lab Ops`）或 Codex / WorkBuddy 插件面板启用；纯命令行可运行 `python mcp/lab_ops_mcp.py --serve --open` 或退回 `scripts/lab_check.py` |
 | 调度 | 挂年度 / 月度任务（毕业转档、设备校准） | `references/schedules.md` | 任务调度本身 |
 | 通约 | 通用写回约定（日期、变更记录、命名） | `references/conventions.md` | 全部 |
 

@@ -60,12 +60,29 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship both minimal-runtime zips — `lab-ops-v2.0-google-plugin.zip` and `lab-ops-v2.0-skill.zip`; `git clone` works too).
+> [!IMPORTANT]
+> **For AI Agents Installing This Repo**
+> If a user gave you this repository URL without specifying a mode, follow these rules before installing:
+> 1. **Ask the user first**: (a) **Full Plugin mode** (recommended, includes the offline read-only graphical Dashboard) vs. **Standalone Skill mode**, and (b) **Global** vs. **Current workspace** scope.
+> 2. **Pick the exact host-matched artifact** — never copy the wrong root manifest or clone `main` blindly into a `skills/` folder:
+>    - **Google Antigravity**: Plugin → Release `lab-ops-v*-google-plugin.zip` (or repo root) to `~/.gemini/config/plugins/lab-ops/`; Skill → `lab-ops-v*-skill.zip` (or `skills/lab-ops/`) to `~/.gemini/config/skills/lab-ops/`.
+>    - **OpenAI Codex**: Plugin → Release `lab-ops-v*-codex-plugin.zip` (uses `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` to `~/.codex/skills/lab-ops/`.
+>    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` via UI upload or `~/.workbuddy/skills/lab-ops/`.
+>    - **DeepSeek Harness (DSH)**: Plugin → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (or `lab-ops-v*-dsh-plugin.zip`); Skill → `git clone -b skill` or `lab-ops-v*-skill.zip` to `<DSH_HOME>/skills/lab-ops/` (**do not** clone `main` directly into `skills/`).
+> 3. **Never install both Plugin and Standalone Skill in the same host**, and prefer minimal Release zips (excluding `tests/` and `docs/`).
 
-- **As a plugin with offline read-only Dashboard (Google Antigravity / Codex)**: put the repository root (or the extracted `lab-ops-v2.0-google-plugin.zip`) into `~/.gemini/config/plugins/lab-ops/` (or `.agents/plugins/lab-ops/` in a workspace), or load it as a local plugin directory in Codex. In Google Antigravity, open **Lab Ops** from the side pane (`+`) or left sidebar to browse all five record books in a read-only offline view.
-- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v2.0-skill.zip` — or copy `skills/lab-ops/` from this repo, or clone the flat `skill` branch via `git clone -b skill` — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship 5 minimal-runtime allowlist zips — one standalone Skill zip plus four native plugin zips with the shared offline read-only graphical dashboard; `git clone` works too).
 
-> **Install one copy per host app**: the plugin bundle already includes `skills/lab-ops/`, so install either the plugin OR the standalone Skill in the same host — not both. Existing v1.x `git clone` users can stay on flat `git pull` updates by running `git fetch origin skill && git checkout -B skill origin/skill`.
+| Platform | Plugin package (with offline Dashboard) | Standalone Skill / CLI fallback |
+| --- | --- | --- |
+| **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip` (native `plugin.json` + SEP-1865 `ui://` side pane & sidebar) | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
+| **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip` (`.codex-plugin/plugin.json` + `.mcp.json` using `"cwd": "."`) | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
+| **Tencent WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip` (`.codebuddy-plugin/plugin.json` + `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`) | `lab-ops-v2.1-skill.zip` → UI upload or `~/.workbuddy/skills/lab-ops/` |
+| **DeepSeek Harness (DSH)** | `lab-ops-v2.1-dsh-plugin.zip` or `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (Cordis Web UI sidebar) | `lab-ops-v2.1-skill.zip` or `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
+
+> **CLI-only hosts & `--serve` fallback**: on any terminal without an embedded UI panel, run `python mcp/lab_ops_mcp.py --serve --open` to launch the exact same offline read-only dashboard strictly on `127.0.0.1` (zero external network calls).
+>
+> **Install one copy per host app**: every plugin bundle already includes `skills/lab-ops/`, so install either the plugin OR the standalone Skill in the same host — not both. Existing v1.x `git clone` users can stay on flat `git pull` updates via `git fetch origin skill && git checkout -B skill origin/skill`.
 
 Requires Python 3.8+ only; no third-party dependencies. You can also run the scripts without an agent.
 
@@ -83,9 +100,10 @@ Read [QUICKSTART.md](QUICKSTART.md) first (one page for PIs). For installation, 
 ## Repository layout
 
 ```
-plugin.json                 plugin manifest
+plugin.json                 Google Antigravity plugin manifest (repo root stays Google-native)
 mcp_config.json             local stdio MCP server entry for the read-only dashboard
-mcp/                        zero-dependency Python MCP server + offline single-file HTML dashboard
+mcp/                        zero-dependency Python MCP server (--snapshot-json / --serve) + dual-transport offline HTML dashboard
+platforms/                  thin plugin adapters for OpenAI Codex, Tencent WorkBuddy, and DeepSeek Harness (Cordis)
 assets/logo.svg             plugin icon
 rules/AGENTS.md             plugin-level guardrails (active when plugin is enabled)
 skills/lab-ops/             single-source standalone Agent Skill:
@@ -94,11 +112,11 @@ skills/lab-ops/             single-source standalone Agent Skill:
   scripts/                  init / check / roster / equip / archive / guard / lab_protocol
   assets/templates/         empty templates, project skeleton, group-protocol & series (Chinese + en/)
 QUICKSTART.md / .zh-CN.md   one-page hands-on guide for PIs (English & Chinese)
-INSTALL.md / .zh-CN.md      install (plugin & skill) / adopt / upgrade / pre-release checks
+INSTALL.md / .zh-CN.md      install (4 plugins & skill) / adopt / upgrade / pre-release checks
 CHANGELOG.md / .zh-CN.md    release history (English & Chinese)
-tests/                      smoke.py (63 cases, covers all five modules, full EN/ZH bilingual parity, Protocol Series, MCP dashboard, dual packaging, and skill branch sync),
-                            preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
-                            pack_dist.py (minimal allowlist packager for skill & Google plugin)
+tests/                      smoke.py (69 cases, covers all five modules, full EN/ZH bilingual parity, Protocol Series, dual-transport MCP dashboard, --serve loopback viewer, 3 platform adapters, and 5-zip packaging),
+                            preflight.py (allowlist & privacy check across 6 targets), desensitize.py (privacy scan),
+                            pack_dist.py (minimal allowlist packager for skill + 4 plugins & branch sync)
 docs/brand/                 horizontal dark/light SVG logo & 512px PNG mark
 docs/showcase/              Codex demo screens (zh/ and en/) and v2.0 offline dashboard screenshots (dashboard/zh/ and dashboard/en/, fictional data)
 docs/                       social-preview-1280x640.png

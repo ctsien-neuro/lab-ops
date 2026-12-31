@@ -2,6 +2,28 @@
 
 # Changelog
 
+## v2.1 (2026-12-31)
+
+Cross-platform plugin adapters and unified offline graphical dashboard across **Google Antigravity**, **OpenAI Codex**, **Tencent WorkBuddy / CodeBuddy**, and **DeepSeek Harness (DSH)** — reusing the exact same pure-Python engine and single-file `mcp/dashboard.html`.
+
+**Shared Dual-Transport Offline Dashboard**
+
+- Added `--snapshot-json` and `--serve` (strictly bound to `127.0.0.1`, read-only `GET` only, `405` on writes, zero external calls) to `mcp/lab_ops_mcp.py` (`SERVER_VERSION = 2.1.0`)
+- Added dual-transport mode (`IS_HTTP_MODE`) to `mcp/dashboard.html` so it renders seamlessly over both SEP-1865 MCP Apps (`ui://`) and local HTTP loopback (`/api/lab-ops/snapshot`), plus cross-host `ui/resourceUri` metadata
+- Kept the repository root cleanly Google Antigravity-native with zero extra root manifests
+
+**Three New Thin Plugin Adapters (`platforms/`)**
+
+- **OpenAI Codex** (`platforms/codex/`): `.codex-plugin/plugin.json` + `.mcp.json` (using `"cwd": "."`)
+- **Tencent WorkBuddy / CodeBuddy** (`platforms/workbuddy/`): `.codebuddy-plugin/plugin.json` + `.mcp.json` (using `${CODEBUDDY_PLUGIN_ROOT}`)
+- **DeepSeek Harness** (`platforms/dsh/`): zero-dependency ESM Cordis plugin (`package.json` with `dsh.bundle.patch` + `dsh.client`, `cordis.patch.yml`, `lib/index.js`, `lib/client.js`) mounting a **Lab Ops** sidebar panel with same-origin read-only dashboard routes
+
+**Packaging & Verification**
+
+- Extended `tests/preflight.py` to validate all 6 targets (`repo`, `plugin-dist`, `codex-plugin-dist`, `workbuddy-plugin-dist`, `dsh-plugin-dist`, `skill-dist`), plugin manifests, offline HTML, and `.js`/`.yml` UTF-8/LF rules
+- Extended `tests/pack_dist.py` to build all 5 minimal allowlist zips (`google-plugin`, `codex-plugin`, `workbuddy-plugin`, `dsh-plugin`, `skill`) plus `--sync-dsh-branch`
+- Expanded `tests/smoke.py` to 69 cases (including live `--serve`, `--snapshot-json`, dual-transport contract, adapter manifests, Node mock-Cordis route test, and 5-zip `pack_dist` check)
+
 ## v2.0 (2026-12-31)
 
 Plugin-First dual-mode architecture, unified five-pillar core (`people · projects · ideas · equipment · group protocols`), **full English/Chinese bilingual support**, custom brand identity, offline read-only Plugin Dashboard, and strict allowlist/privacy release gates.

@@ -23,6 +23,8 @@ Run a read-only check to confirm everything lines up:
 python scripts/lab_check.py
 ```
 
+In plugin mode across **Google Antigravity**, **OpenAI Codex**, **Tencent WorkBuddy**, and **DeepSeek Harness**, you can also open the **Lab Ops** offline read-only graphical dashboard (or run `python mcp/lab_ops_mcp.py --serve --open` in any terminal).
+
 ## 2. Six daily tasks
 
 ### 1. New member joins

@@ -2,6 +2,28 @@
 
 # 变更记录
 
+## v2.1（2026-12-31）
+
+四平台插件全家桶与统一离线只读图形看板：**Google Antigravity**、**OpenAI Codex**、**腾讯 WorkBuddy / CodeBuddy** 与 **DeepSeek Harness（DSH）** 共享同一套纯 Python 引擎与单文件离线看板 `mcp/dashboard.html`。
+
+**双通道离线看板底座**
+
+- `mcp/lab_ops_mcp.py` 升级至 `2.1.0`，新增 `--snapshot-json`（供 Node 宿主直读 JSON 快照）与 `--serve`（严格仅绑定 `127.0.0.1` 的零外网只读 HTTP 看板，非 GET 一律 `405`），并补充兼容旧版 MCP Apps 的 `ui/resourceUri` 元数据
+- `mcp/dashboard.html` 支持双通道（`IS_HTTP_MODE`）：既可在 MCP Apps（`ui://`）宿主中运行，也可经本地 HTTP（`/api/lab-ops/snapshot`）直接加载与刷新，保持 100% 离线零外链
+- 仓库根目录继续保持纯净的 Google Antigravity 原生插件结构，避免影响市场审核
+
+**新增三平台薄适配层（`platforms/`）**
+
+- **OpenAI Codex**（`platforms/codex/`）：`.codex-plugin/plugin.json` + 使用 `"cwd": "."` 的 `.mcp.json`
+- **腾讯 WorkBuddy / CodeBuddy**（`platforms/workbuddy/`）：`.codebuddy-plugin/plugin.json` + 使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`
+- **DeepSeek Harness**（`platforms/dsh/`）：零运行时依赖 ESM Cordis 插件（`package.json` 声明 `dsh.bundle.patch` 与 `dsh.client`、`cordis.patch.yml`、`lib/index.js`、`lib/client.js`），在 DSH Web UI 侧边栏直接挂载 **Lab Ops** 离线只读看板入口（`webServer` 按需注入，不阻塞非 Web profile）
+
+**白名单打包与自动化校验**
+
+- `tests/preflight.py` 扩展支持 6 种目标（`repo` / `plugin-dist` / `codex-plugin-dist` / `workbuddy-plugin-dist` / `dsh-plugin-dist` / `skill-dist`），新增三平台清单与 `.js`/`.yml` UTF-8/LF 检查
+- `tests/pack_dist.py` 一次生成 5 份最小运行集白名单分发包（`google-plugin` / `codex-plugin` / `workbuddy-plugin` / `dsh-plugin` / `skill`），新增 `--sync-dsh-branch` 同步 `dsh-plugin` 分支
+- `tests/smoke.py` 扩展至 69 条用例（新增 `--snapshot-json`、`--serve` 环回测试、双通道离线契约、三平台清单、Node mock-Cordis 路由实测与 5 包打包校验）
+
 ## v2.0（2026-12-31）
 
 Plugin-First 双模架构升级、「人 · 事 · 思 · 器 · 规」五套记录底层彻底统一、**全方位中英双语化**、自定义品牌视觉与离线只读插件看板（Lab Ops Dashboard），并建立严格白名单防泄露分发体系。

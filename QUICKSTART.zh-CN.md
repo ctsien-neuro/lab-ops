@@ -23,6 +23,8 @@ python scripts/lab_init.py --root D:\lab --collab open --lang zh
 python scripts/lab_check.py
 ```
 
+在 **Google Antigravity**、**OpenAI Codex**、**腾讯 WorkBuddy** 或 **DeepSeek Harness** 插件模式下，还可以直接打开 **Lab Ops** 离线只读图形看板；纯命令行环境可执行 `python mcp/lab_ops_mcp.py --serve --open` 在本机浏览器查看。
+
 ## 二、六件日常事
 
 ### 1. 有人进组
