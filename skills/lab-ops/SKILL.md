@@ -76,7 +76,7 @@ python scripts/lab_init.py --root <实验室根目录> --dry-run   # 先看要�
 | **器** | 仪器、设备、维护、校准、故障（周期拿不准先跑 `scripts/lab_equip.py --name`） | `references/equipment.md` | `equipment/EQUIPMENT.md`、`scripts/lab_equip.py` |
 | **规** | 组内标准 Protocol（把刚才讨论写成 protocol 并归档、命名、改版、版本一览） | `references/group-protocol.md` | `protocols/`（或 `paths.group_standards`）、`scripts/lab_protocol.py` |
 | 权限 | 谁能改哪份文件 | `references/conventions.md`（协作模式一节） | `scripts/lab_guard.py` |
-| 看板 | 打开或浏览只读可视化看板（插件模式） | — | 调用 `lab-ops_dashboard` 的 `open_dashboard`；未连接时引导在 `... → MCP Servers` 启用/重启 `lab-ops_dashboard`，或退回 `scripts/lab_check.py` |
+| 看板 | 打开或浏览只读可视化看板（插件模式） | — | 调用 `lab-ops_dashboard` 的 `open_dashboard`；未连接时引导在 Antigravity 桌面 App（`左侧边栏 Plugins / Customizations → Installed → MCP Servers` 或在插件页开关 `lab-ops`）或 Antigravity IDE（`右上角 ... → MCP Servers`）启用/重启 `lab-ops_dashboard`，或退回 `scripts/lab_check.py` |
 | 调度 | 挂年度 / 月度任务（毕业转档、设备校准） | `references/schedules.md` | 任务调度本身 |
 | 通约 | 通用写回约定（日期、变更记录、命名） | `references/conventions.md` | 全部 |
 
@@ -129,4 +129,4 @@ python scripts/lab_check.py --json              # 给别的脚本用
 cd <任意可写目录> && python <skill>/tests/smoke.py
 ```
 
-`smoke.py` 56 条用例覆盖五套记录（人 · 事 · 思 · 器 · 规）的初始化、配置优先级、节内表格定位、年级推算、结题归档、设备倒挂、组内标准新建/改版归档/旧式变更记录迁移/协议系列管理、写前守卫、只读 MCP 看板协议，以及脱敏扫描与最小运行集双目标（Skill / Google 插件）白名单分发校验。发布前必须全绿。
+`smoke.py` 63 条用例覆盖五套记录（人 · 事 · 思 · 器 · 规）的初始化、配置优先级、节内表格定位、年级推算、结题归档、设备倒挂、组内标准新建/改版归档/旧式变更记录迁移/协议系列管理、写前守卫、只读 MCP 看板协议、全方位中英双语全链路，以及脱敏扫描与最小运行集双目标（Skill / Google 插件）白名单分发校验。发布前必须全绿。

@@ -27,7 +27,7 @@ Plugin-First dual-mode architecture, unified five-pillar core (`people · projec
 
 - Repository root upgraded to standard plugin layout (`plugin.json`, `assets/logo.svg`, `rules/AGENTS.md`, `mcp_config.json`, `mcp/`) with single-source skill under `skills/lab-ops/`
 - Zero-dependency Python 3.8+ stdio MCP server and 100% offline single-file HTML dashboard (SEP-1865 `ui://`) supporting `aux_pane`, `global`, and non-UI Markdown fallback
-- Documented two-level switches and restart recovery (`Additional Options (...) → MCP Servers → lab-ops_dashboard`)
+- Documented two-level switches and restart recovery for both **Antigravity Desktop App** (`Left Sidebar → Plugins → Installed → MCP Servers → lab-ops_dashboard`) and **Antigravity IDE** (`Additional Options (...) → MCP Servers → lab-ops_dashboard`)
 
 **Privacy & Minimal-Allowlist Packaging**
 

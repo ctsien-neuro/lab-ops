@@ -27,7 +27,7 @@ Plugin-First 双模架构升级、「人 · 事 · 思 · 器 · 规」五套记
 
 - 仓库根升级为标准插件结构（`plugin.json`、`assets/logo.svg`、`rules/AGENTS.md`、`mcp_config.json`、`mcp/`），单源 Skill 本体位于 `skills/lab-ops/`（兼容 Google Antigravity、DeepSeek Harness、Codex 及通用 Agent Skills 平台）
 - 纯 Python 3.8+ 标准库实现的本地只读 MCP Server（零 `pip install`、零联网）与 100% 离线单文件自包含看板（SEP-1865 `ui://`）：支持右侧边栏（`aux_pane`）、全页（`global`）与非 UI 宿主结构化 Markdown 降级
-- 明确看板两级开关与重启后找回入口（`Additional Options (...) → MCP Servers → lab-ops_dashboard`）
+- 明确看板两级开关与重启后找回入口：**Antigravity 桌面 App**（`左侧边栏 → Plugins → Installed → MCP Servers → lab-ops_dashboard`，或在插件页关/开 `lab-ops`）与 **Antigravity IDE**（`Additional Options (...) → MCP Servers → lab-ops_dashboard`）
 
 **防泄露与三模式最小白名单分发**
 

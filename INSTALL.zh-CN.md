@@ -27,8 +27,8 @@
 
 **看板入口与两级开关**（安装后不会默认自动弹窗）：
 
-- **两级开关**：插件总开关在 **Customizations / Plugins** 中的 `lab-ops`；看板单独开关与重启在右上角 **Additional Options（`...`）→ MCP Servers** 中的 `lab-ops_dashboard`（关闭看板不影响技能与 Python 脚本使用）。
-- **三个固定入口**（`lab-ops_dashboard` 连接后显示）：① 右侧边栏顶部的 **`+`** → **Lab Ops**（可一键发消息回当前对话）；② 左侧导航栏 **Lab Ops**（全页视图；全局安装到 `~/.gemini/config/plugins/lab-ops/` 后才会跨工作区常驻）；③ 直接在对话里说「打开 Lab Ops 看板」。若重启后入口消失，先到 `... → MCP Servers` 确认 `lab-ops_dashboard` 已开启并点一次 Refresh / Restart。
+- **两级开关**：插件总开关在 **Plugins（旧版 Customizations）→ Installed → Plugins** 中的 `lab-ops`。单独开关或重启看板服务：在 **Antigravity 桌面 App** 中打开 **左侧边栏 → Plugins（或 Customizations）→ Installed → MCP Servers** 中的 `lab-ops_dashboard`（也可在插件页把 `lab-ops` 关掉再打开）；在 **Antigravity IDE** 中打开聊天窗口右上角 **Additional Options（`...`）→ MCP Servers** 中的 `lab-ops_dashboard`（关闭看板不影响技能与 Python 脚本使用）。
+- **三个固定入口**（`lab-ops_dashboard` 连接后显示）：① 右侧边栏顶部的 **`+`** → **Lab Ops**（可一键发消息回当前对话）；② 左侧导航栏 **Lab Ops**（全页视图；全局安装到 `~/.gemini/config/plugins/lab-ops/` 后重启才会稳定常驻）；③ 直接在对话里说「打开 Lab Ops 看板」。
 
 **单技能模式**：如果只想按单技能使用，把 `skills/lab-ops/`（或解压 `lab-ops-v<版本>-skill.zip`）放到 `~/.gemini/config/skills/lab-ops/` 或工作区 `.agents/skills/lab-ops/`。
 

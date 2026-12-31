@@ -27,8 +27,8 @@ This enables `plugin.json`, the brand icon `assets/logo.svg`, `rules/AGENTS.md`,
 
 **Dashboard switches & entrypoints** (does not auto-pop open on install):
 
-- **Two-level switches**: toggle the whole plugin under **Customizations / Plugins** (`lab-ops`); toggle or restart the Dashboard server under **Additional Options (`...`) → MCP Servers** (`lab-ops_dashboard`).
-- **Three entrypoints** once connected: (1) side pane **`+`** → **Lab Ops** (can send prompts straight to chat); (2) left sidebar **Lab Ops** (global full-page view when installed globally); (3) ask in chat: *"Open the Lab Ops dashboard"*.
+- **Two-level switches**: toggle the whole plugin under **Plugins (or Customizations) → Installed → Plugins** (`lab-ops`). To toggle or restart the Dashboard server alone: in **Antigravity Desktop App**, go to **Left Sidebar → Plugins (or Customizations) → Installed → MCP Servers** (`lab-ops_dashboard`); in **Antigravity IDE**, go to **Additional Options (`...`) → MCP Servers** (`lab-ops_dashboard`).
+- **Three entrypoints** once connected: (1) side pane **`+`** → **Lab Ops** (can send prompts straight to chat); (2) left sidebar **Lab Ops** (global full-page view; persists reliably across restarts when installed globally under `~/.gemini/config/plugins/lab-ops/`); (3) ask in chat: *"Open the Lab Ops dashboard"*.
 
 **Standalone Skill mode**: copy `skills/lab-ops/` (or extract `lab-ops-v<ver>-skill.zip`) into `~/.gemini/config/skills/lab-ops/` or `.agents/skills/lab-ops/`.
 
