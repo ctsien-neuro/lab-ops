@@ -141,6 +141,7 @@ PLUGIN_META_FILES = [
 CODEX_ADAPTER_FILES = [
     ".codex-plugin/plugin.json",
     ".mcp.json",
+    ".codexignore",
 ]
 WORKBUDDY_ADAPTER_FILES = [
     ".codebuddy-plugin/plugin.json",
@@ -209,6 +210,7 @@ REPO_ONLY_ALLOWED = {
     ".gitignore",
     ".gitattributes",
     "SECURITY.md",
+    "platforms/codex/SECURITY.md",
     *REPO_REQUIRED_TESTS,
     *REPO_REQUIRED_PLATFORM_FILES,
     "docs/social-preview-1280x640.png",
