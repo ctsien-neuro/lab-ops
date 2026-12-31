@@ -208,6 +208,7 @@ REPO_REQUIRED_TESTS = [
 REPO_ONLY_ALLOWED = {
     ".gitignore",
     ".gitattributes",
+    "SECURITY.md",
     *REPO_REQUIRED_TESTS,
     *REPO_REQUIRED_PLATFORM_FILES,
     "docs/social-preview-1280x640.png",

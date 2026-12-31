@@ -27,6 +27,8 @@
     "developerName": "Cheng Qian",
     "category": "Science & Research",
     "logo": "./assets/logo.svg",
+    "composerIcon": "./assets/logo.svg",
+    "websiteURL": "https://github.com/ctsien-neuro/lab-ops",
     "defaultPrompt": [
       "Open the Lab Ops dashboard and summarize any items needing attention",
       "Check who is due to graduate this year and verify current student years",
