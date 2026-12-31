@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lab-ops-logo-horizontal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/lab-ops-logo-horizontal-light.svg">
+    <img src="docs/brand/lab-ops-logo-horizontal-light.svg" alt="lab-ops — 五本记录本，一间实验室" width="420">
+  </picture>
+</p>
+
 # lab-ops
 
 **语言：** [English](README.md) | 简体中文
@@ -93,6 +101,7 @@ INSTALL.md                  安装（插件与 Skill） / 接管 / 升级 / 分�
 tests/                      smoke.py（57 条，覆盖全部五个模块、协议系列、只读 MCP 看板、双目标白名单打包与 skill 分支同步）、
                             preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
                             pack_dist.py（最小运行集双目标打包）
+docs/brand/                 横版深/浅色 SVG 标识与 512px PNG 图标
 docs/showcase/              Codex 桌面 App 风格演示图（zh/ 与 en/）及 v2.0 离线只读看板截图（dashboard/，虚构数据）
 docs/                       social-preview-1280x640.png（英文社交预览图）
 ```

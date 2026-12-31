@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lab-ops-logo-horizontal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/lab-ops-logo-horizontal-light.svg">
+    <img src="docs/brand/lab-ops-logo-horizontal-light.svg" alt="lab-ops — Five record books, one lab" width="420">
+  </picture>
+</p>
+
 # lab-ops
 
 **English** | [简体中文](README.zh-CN.md)
@@ -90,6 +98,7 @@ INSTALL.md                  install (plugin & skill) / adopt / upgrade / pre-rel
 tests/                      smoke.py (57 cases, covers all five modules, Protocol Series, MCP dashboard, dual-target packaging, and skill branch sync),
                             preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
                             pack_dist.py (minimal allowlist packager for skill & Google plugin)
+docs/brand/                 horizontal dark/light SVG logo & 512px PNG mark
 docs/showcase/              Codex desktop-style demo screens (zh/ and en/) and v2.0 offline dashboard screenshots (dashboard/, fictional data)
 docs/                       social-preview-1280x640.png
 ```
