@@ -1,7 +1,7 @@
 {
   "name": "lab-ops",
   "displayName": "Lab Ops",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Plain-Markdown lab record kit for PIs — people, projects, ideas, equipment, and versioned group Protocols — with an offline read-only five-module dashboard, local validation scripts, and zero cloud uploads.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

@@ -1290,6 +1290,205 @@ def main() -> int:
             f"{zh_ovr_md[:200]}\n---\n{en_ovr_md[:200]}",
         )
 
+        # v2.1: --snapshot-json on zh and en labs
+        snap_zh_proc = subprocess.run(
+            [PY, str(mcp_script), "--snapshot-json", "--config", str(base)],
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        snap_en_proc = subprocess.run(
+            [PY, str(mcp_script), "--snapshot-json", "--config", str(en_lab)],
+            cwd=str(empty_cwd),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        snap_zh = json.loads(snap_zh_proc.stdout) if snap_zh_proc.returncode == 0 and snap_zh_proc.stdout.strip() else {}
+        snap_en = json.loads(snap_en_proc.stdout) if snap_en_proc.returncode == 0 and snap_en_proc.stdout.strip() else {}
+        case(
+            "lab_ops_mcp --snapshot-json returns bilingual five-module snapshots",
+            snap_zh_proc.returncode == 0
+            and snap_en_proc.returncode == 0
+            and snap_zh.get("configured") is True
+            and snap_zh.get("ui_lang") == "zh"
+            and snap_en.get("configured") is True
+            and snap_en.get("ui_lang") == "en",
+            f"zh_rc={snap_zh_proc.returncode} zh_lang={snap_zh.get('ui_lang')} en_rc={snap_en_proc.returncode} en_lang={snap_en.get('ui_lang')}",
+        )
+
+        # v2.1: --serve --port 0 loopback HTTP viewer (read-only)
+        import re as _re
+        import urllib.error as _urlerr
+        import urllib.request as _urlreq
+
+        srv_proc = subprocess.Popen(
+            [PY, str(mcp_script), "--serve", "--port", "0", "--config", str(en_lab)],
+            cwd=str(empty_cwd),
+            env=clean_env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        srv_ok = False
+        srv_detail = ""
+        try:
+            startup_line = srv_proc.stdout.readline() if srv_proc.stdout else ""
+            m_url = _re.search(r"(http://127\.0\.0\.1:\d+/)", startup_line)
+            if not m_url:
+                srv_detail = f"No bound URL in startup output: {startup_line!r}"
+            else:
+                base_url = m_url.group(1).rstrip("/")
+                opener = _urlreq.build_opener(_urlreq.ProxyHandler({}))
+                with opener.open(f"{base_url}/", timeout=5) as r_html:
+                    html_status = r_html.status
+                    html_body = r_html.read().decode("utf-8", "replace")
+                with opener.open(f"{base_url}/api/lab-ops/health", timeout=5) as r_h:
+                    health_json = json.loads(r_h.read().decode("utf-8"))
+                with opener.open(f"{base_url}/api/lab-ops/snapshot", timeout=5) as r_s:
+                    snap_http = json.loads(r_s.read().decode("utf-8"))
+                post_status = 0
+                try:
+                    req_post = _urlreq.Request(f"{base_url}/api/lab-ops/snapshot", method="POST")
+                    with opener.open(req_post, timeout=5) as r_p:
+                        post_status = r_p.status
+                except _urlerr.HTTPError as he:
+                    post_status = he.code
+                srv_ok = (
+                    html_status == 200
+                    and "/api/lab-ops/snapshot" in html_body
+                    and health_json.get("ok") is True
+                    and health_json.get("read_only") is True
+                    and snap_http.get("configured") is True
+                    and snap_http.get("ui_lang") == "en"
+                    and post_status == 405
+                )
+                srv_detail = f"html={html_status} health={health_json} ui_lang={snap_http.get('ui_lang')} post={post_status}"
+        except Exception as exc:
+            srv_detail = str(exc)
+        finally:
+            srv_proc.terminate()
+            try:
+                srv_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                srv_proc.kill()
+        case("lab_ops_mcp --serve loopback viewer serves HTML/JSON and rejects POST with 405", srv_ok, srv_detail)
+
+        # v2.1: dashboard.html offline + dual-transport contract
+        dash_text = (REPO / "mcp" / "dashboard.html").read_text(encoding="utf-8")
+        dash_ext_urls = _re.findall(r"https?://[^\s\"'<>]+", dash_text)
+        case(
+            "dashboard.html is 100% offline and supports both MCP Apps and HTTP transports",
+            not dash_ext_urls
+            and "/api/lab-ops/snapshot" in dash_text
+            and "lab-ops:prompt" in dash_text
+            and "ui/initialize" in dash_text
+            and "IS_HTTP_MODE" in dash_text,
+            f"ext_urls={dash_ext_urls[:3]}",
+        )
+
+        # v2.1: Codex, WorkBuddy, and DSH platform adapter manifests match CITATION.cff version
+        cff_text = (REPO / "CITATION.cff").read_text(encoding="utf-8")
+        m_cver = _re.search(r"^version:\s*([^\s#]+)", cff_text, _re.M)
+        cver = m_cver.group(1).strip().strip("\"'") if m_cver else ""
+        codex_m = json.loads((REPO / "platforms" / "codex" / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        codex_mcp = json.loads((REPO / "platforms" / "codex" / ".mcp.json").read_text(encoding="utf-8"))
+        wb_m = json.loads((REPO / "platforms" / "workbuddy" / ".codebuddy-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        wb_mcp = json.loads((REPO / "platforms" / "workbuddy" / ".mcp.json").read_text(encoding="utf-8"))
+        dsh_pkg = json.loads((REPO / "platforms" / "dsh" / "package.json").read_text(encoding="utf-8"))
+        ver_ok = all(
+            isinstance(v, str) and (v == cver or v.startswith(cver + "."))
+            for v in (codex_m.get("version"), wb_m.get("version"), dsh_pkg.get("version"))
+        )
+        case(
+            "Codex, WorkBuddy, and DSH adapter manifests match version and stay local-only",
+            ver_ok
+            and codex_m.get("mcpServers") == "./.mcp.json"
+            and wb_m.get("mcpServers") == "./.mcp.json"
+            and not dsh_pkg.get("dependencies")
+            and "mcpServers" in codex_mcp
+            and "mcpServers" in wb_mcp,
+            f"cver={cver} codex={codex_m.get('version')} wb={wb_m.get('version')} dsh={dsh_pkg.get('version')}",
+        )
+
+        # v2.1: DSH Node ESM syntax check + mock Cordis route test (if node is available)
+        node_bin = shutil.which("node")
+        if node_bin:
+            dsh_idx = REPO / "platforms" / "dsh" / "lib" / "index.js"
+            dsh_cli = REPO / "platforms" / "dsh" / "lib" / "client.js"
+            chk_idx = subprocess.run([node_bin, "--check", str(dsh_idx)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            chk_cli = subprocess.run([node_bin, "--check", str(dsh_cli)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            mock_js = (
+                "import { pathToFileURL } from 'node:url';\n"
+                f"const mod = await import(pathToFileURL({json.dumps(str(dsh_idx))}).href);\n"
+                "const routes = new Map();\n"
+                "const mockWebServer = { register(r) { routes.set(r.path, r); return () => routes.delete(r.path); } };\n"
+                "const mockCtx = { inject(deps, fn) { if (deps.includes('webServer')) fn({ webServer: mockWebServer, effect(cb) { cb(); } }); } };\n"
+                "mod.apply(mockCtx);\n"
+                "const invoke = async (path, url, method = 'GET') => {\n"
+                "  const r = routes.get(path);\n"
+                "  if (!r) throw new Error('missing route: ' + path);\n"
+                "  let status = 0; let headers = {}; let chunks = [];\n"
+                "  const req = { method, url, socket: { remoteAddress: '127.0.0.1' } };\n"
+                "  const res = { writeHead(s, h) { status = s; headers = h; }, end(b) { chunks.push(Buffer.isBuffer(b) ? b : Buffer.from(b)); } };\n"
+                "  await r.handler(req, res);\n"
+                "  return { status, headers, body: Buffer.concat(chunks).toString('utf8') };\n"
+                "};\n"
+                "const htmlRes = await invoke('/api/lab-ops/dashboard.html', '/api/lab-ops/dashboard.html');\n"
+                f"const q = '/api/lab-ops/snapshot?config_path=' + encodeURIComponent({json.dumps(str(en_lab))});\n"
+                "const snapRes = await invoke('/api/lab-ops/snapshot', q);\n"
+                "const postRes = await invoke('/api/lab-ops/snapshot', q, 'POST');\n"
+                "console.log(JSON.stringify({ htmlStatus: htmlRes.status, hasApi: htmlRes.body.includes('/api/lab-ops/snapshot'), snapStatus: snapRes.status, snap: JSON.parse(snapRes.body), postStatus: postRes.status }));\n"
+            )
+            env_node = dict(clean_env)
+            env_node["LAB_OPS_PYTHON"] = PY
+            mock_proc = subprocess.run(
+                [node_bin, "--input-type=module", "-e", mock_js],
+                env=env_node,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            mock_out = json.loads(mock_proc.stdout.strip().splitlines()[-1]) if mock_proc.returncode == 0 and mock_proc.stdout.strip() else {}
+            case(
+                "DSH Cordis adapter passes node --check and serves live dashboard/snapshot routes",
+                chk_idx.returncode == 0
+                and chk_cli.returncode == 0
+                and mock_proc.returncode == 0
+                and mock_out.get("htmlStatus") == 200
+                and mock_out.get("hasApi") is True
+                and mock_out.get("snapStatus") == 200
+                and mock_out.get("snap", {}).get("configured") is True
+                and mock_out.get("snap", {}).get("ui_lang") == "en"
+                and mock_out.get("postStatus") == 405,
+                f"idx={chk_idx.returncode} cli={chk_cli.returncode} mock={mock_proc.returncode} {mock_proc.stderr[:300]} {mock_out.get('htmlStatus')}",
+            )
+
+        # v2.1: pack_dist.py --format all builds & verifies all 5 minimal allowlist zips
+        pack_dir = tmp / "dist-all"
+        rc_pack, out_pack = run_test_tool("pack_dist.py", "--source", str(clean_repo), "--format", "all", "--out", str(pack_dir))
+        zips = sorted(p.name for p in pack_dir.glob("*.zip")) if pack_dir.exists() else []
+        expected_suffixes = (
+            "-skill.zip",
+            "-google-plugin.zip",
+            "-codex-plugin.zip",
+            "-workbuddy-plugin.zip",
+            "-dsh-plugin.zip",
+        )
+        case(
+            "pack_dist.py --format all builds and preflight-verifies all 5 minimal zips",
+            rc_pack == 0 and len(zips) == 5 and all(any(z.endswith(s) for z in zips) for s in expected_suffixes),
+            f"rc={rc_pack} zips={zips}\n{out_pack[-600:]}",
+        )
+
     finally:
         if args.keep:
             print(f"\n保留测试产物：{tmp}")

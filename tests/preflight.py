@@ -122,19 +122,69 @@ SHARED_DOCS = [
     "CITATION.cff",
 ]
 
+# 插件包与独立 Skill 包共用的引擎与资源文件
+SHARED_DASHBOARD_FILES = [
+    "assets/logo.svg",
+    "mcp/lab_ops_mcp.py",
+    "mcp/dashboard.html",
+]
+
 # Google Antigravity 插件专属元文件与只读离线看板（不进独立 skill-dist 包）
 PLUGIN_META_FILES = [
     "plugin.json",
     "mcp_config.json",
-    "assets/logo.svg",
     "rules/AGENTS.md",
-    "mcp/lab_ops_mcp.py",
-    "mcp/dashboard.html",
+    *SHARED_DASHBOARD_FILES,
+]
+
+# 跨平台薄适配层（在公开仓库中位于 platforms/<platform>/ 下；打包时铺平到对应插件根目录）
+CODEX_ADAPTER_FILES = [
+    ".codex-plugin/plugin.json",
+    ".mcp.json",
+]
+WORKBUDDY_ADAPTER_FILES = [
+    ".codebuddy-plugin/plugin.json",
+    ".mcp.json",
+]
+DSH_ADAPTER_FILES = [
+    "package.json",
+    "cordis.patch.yml",
+    "lib/index.js",
+    "lib/client.js",
+]
+REPO_REQUIRED_PLATFORM_FILES = [
+    *(f"platforms/codex/{rel}" for rel in CODEX_ADAPTER_FILES),
+    *(f"platforms/workbuddy/{rel}" for rel in WORKBUDDY_ADAPTER_FILES),
+    *(f"platforms/dsh/{rel}" for rel in DSH_ADAPTER_FILES),
 ]
 
 # 最小运行集白名单（Google 插件分发包）
 PLUGIN_DIST_FILES = [
     *PLUGIN_META_FILES,
+    *SHARED_DOCS,
+    *(f"{SKILL_SUBDIR}/{rel}" for rel in SKILL_CORE_FILES),
+]
+
+# 最小运行集白名单（OpenAI Codex 插件分发包）
+CODEX_PLUGIN_DIST_FILES = [
+    *CODEX_ADAPTER_FILES,
+    *SHARED_DASHBOARD_FILES,
+    *SHARED_DOCS,
+    *(f"{SKILL_SUBDIR}/{rel}" for rel in SKILL_CORE_FILES),
+]
+
+# 最小运行集白名单（腾讯 WorkBuddy / CodeBuddy 插件分发包）
+WORKBUDDY_PLUGIN_DIST_FILES = [
+    *WORKBUDDY_ADAPTER_FILES,
+    *SHARED_DASHBOARD_FILES,
+    *SHARED_DOCS,
+    *(f"{SKILL_SUBDIR}/{rel}" for rel in SKILL_CORE_FILES),
+]
+
+# 最小运行集白名单（DeepSeek Harness Cordis 插件分发包）
+DSH_PLUGIN_DIST_FILES = [
+    *DSH_ADAPTER_FILES,
+    *SHARED_DASHBOARD_FILES,
     *SHARED_DOCS,
     *(f"{SKILL_SUBDIR}/{rel}" for rel in SKILL_CORE_FILES),
 ]
@@ -159,6 +209,7 @@ REPO_ONLY_ALLOWED = {
     ".gitignore",
     ".gitattributes",
     *REPO_REQUIRED_TESTS,
+    *REPO_REQUIRED_PLATFORM_FILES,
     "docs/social-preview-1280x640.png",
     "docs/brand/lab-ops-logo-horizontal-dark.svg",
     "docs/brand/lab-ops-logo-horizontal-light.svg",
@@ -259,6 +310,113 @@ def git_tracked_files(root: Path) -> set[str] | None:
     return {item for item in raw.split("\x00") if item}
 
 
+def _check_version_match(label: str, ver: object, cver: str | None, fail) -> None:
+    if ver and cver:
+        if not isinstance(ver, str):
+            fail(f"{label} 的 version 必须是字符串")
+        elif ver != cver and not ver.startswith(cver + "."):
+            fail(f"{label} 版本（{ver}）与 CITATION.cff（{cver}）不一致")
+
+
+def _check_dot_mcp_json(mcp_path: Path, label: str, asset_root: Path, root_token: str | None, fail) -> None:
+    if not mcp_path.exists():
+        return
+    try:
+        mcp_cfg = json.loads(mcp_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        fail(f"{label} 解析失败：{exc}")
+        return
+    servers = mcp_cfg.get("mcpServers") if isinstance(mcp_cfg, dict) else None
+    if not isinstance(servers, dict) or not servers:
+        fail(f"{label} 缺少有效的 mcpServers 定义")
+        return
+    for srv_name, srv in servers.items():
+        if not isinstance(srv, dict):
+            fail(f"{label} 的 {srv_name} 定义不是对象")
+            continue
+        if "url" in srv or "serverUrl" in srv:
+            fail(f"{label} 的 {srv_name} 不允许配置远程联网 URL（必须纯本地运行）")
+        for arg in srv.get("args") or []:
+            if not isinstance(arg, str):
+                continue
+            if root_token and f"{root_token}/" in arg:
+                rel_target = arg.split(f"{root_token}/", 1)[1]
+                if not (asset_root / rel_target).exists():
+                    fail(f"{label} 引用了不存在的插件内文件：{rel_target}")
+            elif arg.endswith(".py") and not arg.startswith("${"):
+                if not (asset_root / arg).exists():
+                    fail(f"{label} 引用了不存在的插件内文件：{arg}")
+
+
+def _check_codex_manifest(base: Path, asset_root: Path, cver: str | None, fail) -> None:
+    mpath = base / ".codex-plugin" / "plugin.json"
+    if not mpath.exists():
+        return
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        fail(f"Codex plugin.json 解析失败：{exc}")
+        return
+    if not isinstance(data, dict):
+        fail("Codex plugin.json 顶层必须是 JSON 对象")
+        return
+    _check_version_match("Codex plugin.json", data.get("version"), cver, fail)
+    if data.get("mcpServers") != "./.mcp.json":
+        fail(f"Codex plugin.json 的 mcpServers 应为 './.mcp.json'：{data.get('mcpServers')!r}")
+    _check_dot_mcp_json(base / ".mcp.json", "Codex .mcp.json", asset_root, None, fail)
+
+
+def _check_workbuddy_manifest(base: Path, asset_root: Path, cver: str | None, fail) -> None:
+    mpath = base / ".codebuddy-plugin" / "plugin.json"
+    if not mpath.exists():
+        return
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        fail(f"WorkBuddy plugin.json 解析失败：{exc}")
+        return
+    if not isinstance(data, dict):
+        fail("WorkBuddy plugin.json 顶层必须是 JSON 对象")
+        return
+    _check_version_match("WorkBuddy plugin.json", data.get("version"), cver, fail)
+    if data.get("mcpServers") != "./.mcp.json":
+        fail(f"WorkBuddy plugin.json 的 mcpServers 应为 './.mcp.json'：{data.get('mcpServers')!r}")
+    _check_dot_mcp_json(base / ".mcp.json", "WorkBuddy .mcp.json", asset_root, "${CODEBUDDY_PLUGIN_ROOT}", fail)
+
+
+def _check_dsh_manifest(base: Path, cver: str | None, fail) -> None:
+    pkg_path = base / "package.json"
+    if not pkg_path.exists():
+        return
+    try:
+        data = json.loads(pkg_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        fail(f"DSH package.json 解析失败：{exc}")
+        return
+    if not isinstance(data, dict):
+        fail("DSH package.json 顶层必须是 JSON 对象")
+        return
+    _check_version_match("DSH package.json", data.get("version"), cver, fail)
+    if data.get("dependencies"):
+        fail(f"DSH package.json 不应包含运行时 dependencies（须零依赖）：{list(data['dependencies'].keys())}")
+    dsh_meta = data.get("dsh")
+    patch_rel = ((dsh_meta or {}).get("bundle") or {}).get("patch") if isinstance(dsh_meta, dict) else None
+    if not isinstance(patch_rel, str) or not (base / patch_rel.lstrip("./")).exists():
+        fail(f"DSH package.json 的 dsh.bundle.patch 指向不存在的文件：{patch_rel!r}")
+    for rel in ("lib/index.js", "lib/client.js"):
+        if not (base / rel).exists():
+            fail(f"DSH 插件缺少入口文件：{rel}")
+
+
+def _check_offline_dashboard(root: Path, fail) -> None:
+    dash_html = root / "mcp" / "dashboard.html"
+    if dash_html.exists():
+        html_text = dash_html.read_text(encoding="utf-8")
+        ext_urls = re.findall(r"https?://[^\s\"'<>]+", html_text)
+        if ext_urls:
+            fail(f"mcp/dashboard.html 必须 100% 离线自包含，禁止包含外链 URL：{ext_urls[:3]}")
+
+
 def _check_plugin_manifest(root: Path, fail) -> None:
     manifest_path = root / "plugin.json"
     if not manifest_path.exists():
@@ -300,13 +458,7 @@ def _check_plugin_manifest(root: Path, fail) -> None:
         if not isinstance(prompts, list) or len(prompts) > 3 or any(not isinstance(p, str) or not p.strip() for p in prompts):
             fail("plugin.json 的 suggestedPrompts 必须是 1-3 条非空字符串列表")
 
-    pver = data.get("version")
-    cver = citation_version(root)
-    if pver and cver:
-        if not isinstance(pver, str):
-            fail("plugin.json 的 version 必须是字符串")
-        elif pver != cver and not pver.startswith(cver + "."):
-            fail(f"plugin.json 版本（{pver}）与 CITATION.cff（{cver}）不一致")
+    _check_version_match("plugin.json", data.get("version"), citation_version(root), fail)
 
     rules_file = root / "rules" / "AGENTS.md"
     if rules_file.exists():
@@ -314,36 +466,8 @@ def _check_plugin_manifest(root: Path, fail) -> None:
         if text.lstrip().startswith("---"):
             fail("rules/AGENTS.md 不应包含 YAML frontmatter（应为纯 Markdown）")
 
-    mcp_cfg_path = root / "mcp_config.json"
-    if mcp_cfg_path.exists():
-        try:
-            mcp_cfg = json.loads(mcp_cfg_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            fail(f"mcp_config.json 解析失败：{exc}")
-            mcp_cfg = None
-        if isinstance(mcp_cfg, dict):
-            servers = mcp_cfg.get("mcpServers")
-            if not isinstance(servers, dict) or not servers:
-                fail("mcp_config.json 缺少有效的 mcpServers 定义")
-            else:
-                for srv_name, srv in servers.items():
-                    if not isinstance(srv, dict):
-                        fail(f"mcp_config.json 的 {srv_name} 定义不是对象")
-                        continue
-                    if "url" in srv or "serverUrl" in srv:
-                        fail(f"mcp_config.json 的 {srv_name} 不允许配置远程联网 URL（必须纯本地运行）")
-                    for arg in srv.get("args") or []:
-                        if isinstance(arg, str) and "${PLUGIN_ROOT}/" in arg:
-                            rel_target = arg.split("${PLUGIN_ROOT}/", 1)[1]
-                            if not (root / rel_target).exists():
-                                fail(f"mcp_config.json 引用了不存在的插件内文件：{rel_target}")
-
-    dash_html = root / "mcp" / "dashboard.html"
-    if dash_html.exists():
-        html_text = dash_html.read_text(encoding="utf-8")
-        ext_urls = re.findall(r"https?://[^\s\"'<>]+", html_text)
-        if ext_urls:
-            fail(f"mcp/dashboard.html 必须 100% 离线自包含，禁止包含外链 URL：{ext_urls[:3]}")
+    _check_dot_mcp_json(root / "mcp_config.json", "mcp_config.json", root, "${PLUGIN_ROOT}", fail)
+    _check_offline_dashboard(root, fail)
 
 
 def run_preflight(
@@ -363,15 +487,30 @@ def run_preflight(
         problems.append(msg)
 
     is_skill_dist = target == "skill-dist"
-    is_plugin_layout = target in {"repo", "plugin-dist"}
+    is_plugin_layout = target in {
+        "repo",
+        "plugin-dist",
+        "codex-plugin-dist",
+        "workbuddy-plugin-dist",
+        "dsh-plugin-dist",
+    }
     skill_root = root if is_skill_dist else (root / SKILL_SUBDIR)
 
     if target == "repo":
-        required = list(PLUGIN_DIST_FILES) + list(REPO_REQUIRED_TESTS)
+        required = list(PLUGIN_DIST_FILES) + list(REPO_REQUIRED_TESTS) + list(REPO_REQUIRED_PLATFORM_FILES)
         allowed = set(PLUGIN_DIST_FILES) | set(REPO_ONLY_ALLOWED)
     elif target == "plugin-dist":
         required = list(PLUGIN_DIST_FILES)
         allowed = set(PLUGIN_DIST_FILES)
+    elif target == "codex-plugin-dist":
+        required = list(CODEX_PLUGIN_DIST_FILES)
+        allowed = set(CODEX_PLUGIN_DIST_FILES)
+    elif target == "workbuddy-plugin-dist":
+        required = list(WORKBUDDY_PLUGIN_DIST_FILES)
+        allowed = set(WORKBUDDY_PLUGIN_DIST_FILES)
+    elif target == "dsh-plugin-dist":
+        required = list(DSH_PLUGIN_DIST_FILES)
+        allowed = set(DSH_PLUGIN_DIST_FILES)
     else:  # skill-dist
         required = list(SKILL_DIST_FILES)
         allowed = set(SKILL_DIST_FILES)
@@ -435,12 +574,33 @@ def run_preflight(
         if path.suffix.lower() in FORBIDDEN_SUFFIXES:
             fail(f"禁止的文档/压缩包/密钥后缀文件混入：{rel}")
         if rel not in allowed:
-            scope = {"repo": "仓库", "plugin-dist": "Google 插件分发包", "skill-dist": "Skill 分发包"}[target]
+            scope = {
+                "repo": "仓库",
+                "plugin-dist": "Google 插件分发包",
+                "codex-plugin-dist": "Codex 插件分发包",
+                "workbuddy-plugin-dist": "WorkBuddy 插件分发包",
+                "dsh-plugin-dist": "DSH 插件分发包",
+                "skill-dist": "Skill 分发包",
+            }[target]
             fail(f"{scope}白名单外未登记文件：{rel}")
 
-    # Google 插件清单校验
-    if is_plugin_layout:
+    # 插件清单校验（按目标类型）
+    cver = citation_version(root)
+    if target in {"repo", "plugin-dist"}:
         _check_plugin_manifest(root, fail)
+    if target == "repo":
+        _check_codex_manifest(root / "platforms" / "codex", root, cver, fail)
+        _check_workbuddy_manifest(root / "platforms" / "workbuddy", root, cver, fail)
+        _check_dsh_manifest(root / "platforms" / "dsh", cver, fail)
+    elif target == "codex-plugin-dist":
+        _check_codex_manifest(root, root, cver, fail)
+        _check_offline_dashboard(root, fail)
+    elif target == "workbuddy-plugin-dist":
+        _check_workbuddy_manifest(root, root, cver, fail)
+        _check_offline_dashboard(root, fail)
+    elif target == "dsh-plugin-dist":
+        _check_dsh_manifest(root, cver, fail)
+        _check_offline_dashboard(root, fail)
 
     # 许可检查
     lic = root / "LICENSE"
@@ -505,7 +665,7 @@ def run_preflight(
 
     # 编码与换行检查
     for path in files:
-        if path.suffix.lower() not in {".md", ".py", ".json", ".txt", ".cff", ".svg", ".html"}:
+        if path.suffix.lower() not in {".md", ".py", ".json", ".txt", ".cff", ".svg", ".html", ".js", ".yml"}:
             continue
         raw = path.read_bytes()
         rel = path.relative_to(root).as_posix()
@@ -606,9 +766,16 @@ def main() -> int:
     ap.add_argument("--variant", choices=["beta", "public"], required=True)
     ap.add_argument(
         "--target",
-        choices=["repo", "plugin-dist", "skill-dist"],
+        choices=[
+            "repo",
+            "plugin-dist",
+            "codex-plugin-dist",
+            "workbuddy-plugin-dist",
+            "dsh-plugin-dist",
+            "skill-dist",
+        ],
         default="repo",
-        help="repo=公开源码仓，plugin-dist=Google 插件最小包，skill-dist=DSH/通用 Skill 最小包",
+        help="repo=公开源码仓，plugin-dist=Google 插件，codex/workbuddy/dsh-plugin-dist=三平台插件，skill-dist=独立 Skill",
     )
     ap.add_argument("--root", default=None, help="待检查目录，默认本仓库根目录")
     ap.add_argument("--against", nargs="*", default=[], help="本实验室外部数据文件，交给 desensitize.py")

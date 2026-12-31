@@ -62,17 +62,19 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def sync_skill_branch(
+def sync_dist_branch(
     source_root: Path,
     staged_dir: Path,
     mapping: list[tuple[str, str]],
     version: str,
     branch_name: str,
+    commit_scope: str = "skill",
+    fallback_parent_ref: str | None = None,
     dry_run: bool = False,
 ) -> int:
-    """将已通过 skill-dist 体检的扁平最小包写入本地 Git 分支（不动工作区与暂存区）。"""
+    """将已通过体检的最小包写入本地 Git 分支（不动工作区与暂存区）。"""
     if not (source_root / ".git").exists():
-        print(f"  [skill-branch] 跳过：{source_root} 不是 git 仓库")
+        print(f"  [{commit_scope}-branch] 跳过：{source_root} 不是 git 仓库")
         return 1
 
     def git(args: list[str], env: dict[str, str] | None = None, input_bytes: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
@@ -96,16 +98,16 @@ def sync_skill_branch(
     main_short = main_sha[:7] if main_sha else "unknown"
     ref_full = f"refs/heads/{branch_name}"
     existing_branch = rev_parse(ref_full)
-    parent_sha = existing_branch or rev_parse("refs/tags/v1.3^{commit}")
+    parent_sha = existing_branch or (rev_parse(fallback_parent_ref) if fallback_parent_ref else None)
 
     if dry_run:
         parent_desc = parent_sha[:7] if parent_sha else "orphan"
-        print(f"  [dry-run] 将同步 {len(mapping)} 个扁平文件到分支 {branch_name}（parent={parent_desc}）")
+        print(f"  [dry-run] 将同步 {len(mapping)} 个文件到分支 {branch_name}（parent={parent_desc}）")
         return 0
 
     import os
 
-    with tempfile.TemporaryDirectory(prefix="lab-ops-skill-idx-") as idx_dir:
+    with tempfile.TemporaryDirectory(prefix=f"lab-ops-{commit_scope}-idx-") as idx_dir:
         idx_file = Path(idx_dir) / "index"
         env = dict(os.environ)
         env["GIT_INDEX_FILE"] = str(idx_file)
@@ -114,17 +116,17 @@ def sync_skill_branch(
             file_path = staged_dir / dst_rel
             hproc = git(["hash-object", "-w", "--", str(file_path)], env=env)
             if hproc.returncode != 0:
-                print(f"  [skill-branch] hash-object 失败：{dst_rel}: {hproc.stderr.decode('utf-8', 'replace').strip()}")
+                print(f"  [{commit_scope}-branch] hash-object 失败：{dst_rel}: {hproc.stderr.decode('utf-8', 'replace').strip()}")
                 return 1
             blob_sha = hproc.stdout.decode("utf-8", errors="replace").strip()
             uproc = git(["update-index", "--add", "--cacheinfo", f"100644,{blob_sha},{dst_rel}"], env=env)
             if uproc.returncode != 0:
-                print(f"  [skill-branch] update-index 失败：{dst_rel}: {uproc.stderr.decode('utf-8', 'replace').strip()}")
+                print(f"  [{commit_scope}-branch] update-index 失败：{dst_rel}: {uproc.stderr.decode('utf-8', 'replace').strip()}")
                 return 1
 
         tproc = git(["write-tree"], env=env)
         if tproc.returncode != 0:
-            print(f"  [skill-branch] write-tree 失败：{tproc.stderr.decode('utf-8', 'replace').strip()}")
+            print(f"  [{commit_scope}-branch] write-tree 失败：{tproc.stderr.decode('utf-8', 'replace').strip()}")
             return 1
         tree_sha = tproc.stdout.decode("utf-8", errors="replace").strip()
 
@@ -134,24 +136,107 @@ def sync_skill_branch(
             print(f"  分支未变化：{branch_name}（{existing_branch[:7]}，tree={tree_sha[:7]}）")
             return 0
 
-    msg = f"chore(skill): sync flat skill-dist snapshot for v{version} (from {main_short})\n"
+    msg = f"chore({commit_scope}): sync {commit_scope}-dist snapshot for v{version} (from {main_short})\n"
     commit_cmd = ["commit-tree", tree_sha]
     if parent_sha:
         commit_cmd += ["-p", parent_sha]
     cproc = git(commit_cmd, input_bytes=msg.encode("utf-8"))
     if cproc.returncode != 0:
-        print(f"  [skill-branch] commit-tree 失败：{cproc.stderr.decode('utf-8', 'replace').strip()}")
+        print(f"  [{commit_scope}-branch] commit-tree 失败：{cproc.stderr.decode('utf-8', 'replace').strip()}")
         return 1
     new_sha = cproc.stdout.decode("utf-8", errors="replace").strip()
 
     rproc = git(["update-ref", ref_full, new_sha])
     if rproc.returncode != 0:
-        print(f"  [skill-branch] update-ref 失败：{rproc.stderr.decode('utf-8', 'replace').strip()}")
+        print(f"  [{commit_scope}-branch] update-ref 失败：{rproc.stderr.decode('utf-8', 'replace').strip()}")
         return 1
 
     parent_desc = parent_sha[:7] if parent_sha else "orphan"
-    print(f"  已同步分支：{branch_name} → {new_sha[:7]}（parent={parent_desc}，{len(mapping)} 个扁平文件）")
+    print(f"  已同步分支：{branch_name} → {new_sha[:7]}（parent={parent_desc}，{len(mapping)} 个文件）")
     return 0
+
+
+def sync_skill_branch(
+    source_root: Path,
+    staged_dir: Path,
+    mapping: list[tuple[str, str]],
+    version: str,
+    branch_name: str,
+    dry_run: bool = False,
+) -> int:
+    return sync_dist_branch(
+        source_root=source_root,
+        staged_dir=staged_dir,
+        mapping=mapping,
+        version=version,
+        branch_name=branch_name,
+        commit_scope="skill",
+        fallback_parent_ref="refs/tags/v1.3^{commit}",
+        dry_run=dry_run,
+    )
+
+
+def target_spec(fmt: str, version: str) -> tuple[str, str, list[tuple[str, str]], str]:
+    skill_mapped = [
+        (f"{preflight.SKILL_SUBDIR}/{rel}", f"{preflight.SKILL_SUBDIR}/{rel}")
+        for rel in preflight.SKILL_CORE_FILES
+    ]
+    shared_docs_mapped = [(rel, rel) for rel in preflight.SHARED_DOCS]
+    shared_dash_mapped = [(rel, rel) for rel in preflight.SHARED_DASHBOARD_FILES]
+
+    if fmt == "skill":
+        return (
+            "skill-dist",
+            f"lab-ops-v{version}-skill.zip",
+            [
+                *((f"{preflight.SKILL_SUBDIR}/{rel}", rel) for rel in preflight.SKILL_CORE_FILES),
+                *shared_docs_mapped,
+            ],
+            "DSH / 通用 Skill 最小包（skill-dist）",
+        )
+    if fmt == "codex-plugin":
+        return (
+            "codex-plugin-dist",
+            f"lab-ops-v{version}-codex-plugin.zip",
+            [
+                *((f"platforms/codex/{rel}", rel) for rel in preflight.CODEX_ADAPTER_FILES),
+                *shared_dash_mapped,
+                *shared_docs_mapped,
+                *skill_mapped,
+            ],
+            "OpenAI Codex 插件最小包（codex-plugin-dist）",
+        )
+    if fmt == "workbuddy-plugin":
+        return (
+            "workbuddy-plugin-dist",
+            f"lab-ops-v{version}-workbuddy-plugin.zip",
+            [
+                *((f"platforms/workbuddy/{rel}", rel) for rel in preflight.WORKBUDDY_ADAPTER_FILES),
+                *shared_dash_mapped,
+                *shared_docs_mapped,
+                *skill_mapped,
+            ],
+            "腾讯 WorkBuddy 插件最小包（workbuddy-plugin-dist）",
+        )
+    if fmt == "dsh-plugin":
+        return (
+            "dsh-plugin-dist",
+            f"lab-ops-v{version}-dsh-plugin.zip",
+            [
+                *((f"platforms/dsh/{rel}", rel) for rel in preflight.DSH_ADAPTER_FILES),
+                *shared_dash_mapped,
+                *shared_docs_mapped,
+                *skill_mapped,
+            ],
+            "DeepSeek Harness Cordis 插件最小包（dsh-plugin-dist）",
+        )
+    # google-plugin
+    return (
+        "plugin-dist",
+        f"lab-ops-v{version}-google-plugin.zip",
+        [(rel, rel) for rel in preflight.PLUGIN_DIST_FILES],
+        "Google Antigravity 插件最小包（plugin-dist）",
+    )
 
 
 def build_target(
@@ -161,20 +246,7 @@ def build_target(
     out_dir: Path,
     args: argparse.Namespace,
 ) -> int:
-    if fmt == "skill":
-        target_mode = "skill-dist"
-        zip_name = f"lab-ops-v{version}-skill.zip"
-        # (source_rel, staged_rel)
-        mapping = [
-            *((f"{preflight.SKILL_SUBDIR}/{rel}", rel) for rel in preflight.SKILL_CORE_FILES),
-            *((rel, rel) for rel in preflight.SHARED_DOCS),
-        ]
-        label = "DSH / 通用 Skill 最小包（skill-dist）"
-    else:
-        target_mode = "plugin-dist"
-        zip_name = f"lab-ops-v{version}-google-plugin.zip"
-        mapping = [(rel, rel) for rel in preflight.PLUGIN_DIST_FILES]
-        label = "Google Antigravity 插件最小包（plugin-dist）"
+    target_mode, zip_name, mapping, label = target_spec(fmt, version)
 
     with tempfile.TemporaryDirectory(prefix=f"lab-ops-{fmt}-") as tmpdir:
         staged = Path(tmpdir) / "lab-ops"
@@ -216,6 +288,16 @@ def build_target(
                     branch_name=args.skill_branch_name,
                     dry_run=True,
                 )
+            if fmt == "dsh-plugin" and args.sync_dsh_branch:
+                return sync_dist_branch(
+                    source_root=source_root,
+                    staged_dir=staged,
+                    mapping=mapping,
+                    version=version,
+                    branch_name=args.dsh_branch_name,
+                    commit_scope="dsh-plugin",
+                    dry_run=True,
+                )
             return 0
 
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -237,6 +319,16 @@ def build_target(
                 branch_name=args.skill_branch_name,
                 dry_run=False,
             )
+        if fmt == "dsh-plugin" and args.sync_dsh_branch:
+            return sync_dist_branch(
+                source_root=source_root,
+                staged_dir=staged,
+                mapping=mapping,
+                version=version,
+                branch_name=args.dsh_branch_name,
+                commit_scope="dsh-plugin",
+                dry_run=False,
+            )
         return 0
 
 
@@ -250,9 +342,9 @@ def main() -> int:
     ap.add_argument("--source", default=None, help="源码仓库目录（默认当前仓库根目录）")
     ap.add_argument(
         "--format",
-        choices=["all", "skill", "google-plugin"],
+        choices=["all", "skill", "google-plugin", "codex-plugin", "workbuddy-plugin", "dsh-plugin"],
         default="all",
-        help="打包目标：all=同时打出 skill 与 google-plugin 两份最小包",
+        help="打包目标：all=同时打出 skill 与四平台（google/codex/workbuddy/dsh）共五份最小包",
     )
     ap.add_argument("--out", default="dist", help="输出目录（默认 dist，已被 .gitignore 忽略）")
     ap.add_argument("--version", default=None, help="覆盖版本号（默认从 CITATION.cff 自动读取）")
@@ -270,6 +362,16 @@ def main() -> int:
         "--skill-branch-name",
         default="skill",
         help="配合 --sync-skill-branch 使用的目标分支名（默认 skill）",
+    )
+    ap.add_argument(
+        "--sync-dsh-branch",
+        action="store_true",
+        help="打包 dsh-plugin 成功后，将已通过体检的 DSH 插件包同步到本地 Git 分支（默认 dsh-plugin）",
+    )
+    ap.add_argument(
+        "--dsh-branch-name",
+        default="dsh-plugin",
+        help="配合 --sync-dsh-branch 使用的目标分支名（默认 dsh-plugin）",
     )
     args = ap.parse_args()
 
@@ -300,11 +402,15 @@ def main() -> int:
     if not out_dir.is_absolute():
         out_dir = (REPO_ROOT / out_dir).resolve()
 
-    if args.sync_skill_branch and args.format == "google-plugin":
+    all_formats = ["skill", "google-plugin", "codex-plugin", "workbuddy-plugin", "dsh-plugin"]
+    formats = all_formats if args.format == "all" else [args.format]
+    if args.sync_skill_branch and "skill" not in formats:
         print("阻塞：--sync-skill-branch 需要包含 skill 目标（请使用 --format skill 或 --format all）")
         return 1
+    if args.sync_dsh_branch and "dsh-plugin" not in formats:
+        print("阻塞：--sync-dsh-branch 需要包含 dsh-plugin 目标（请使用 --format dsh-plugin 或 --format all）")
+        return 1
 
-    formats = ["skill", "google-plugin"] if args.format == "all" else [args.format]
     for fmt in formats:
         rc = build_target(source_root, fmt, version, out_dir, args)
         if rc != 0:

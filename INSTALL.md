@@ -2,12 +2,32 @@
 
 # Installation & Distribution
 
+> [!IMPORTANT]
+> **For AI Agents Installing This Repo**
+> If a user gave you this repository URL without specifying a mode, follow these rules before installing:
+> 1. **Ask the user first**: (a) **Full Plugin mode** (recommended, includes the offline read-only graphical Dashboard) vs. **Standalone Skill mode**, and (b) **Global** vs. **Current workspace** scope.
+> 2. **Pick the exact host-matched artifact** — never copy the wrong root manifest or clone `main` blindly into a `skills/` folder:
+>    - **Google Antigravity**: Plugin → Release `lab-ops-v*-google-plugin.zip` (or repo root) to `~/.gemini/config/plugins/lab-ops/`; Skill → `lab-ops-v*-skill.zip` (or `skills/lab-ops/`) to `~/.gemini/config/skills/lab-ops/`.
+>    - **OpenAI Codex**: Plugin → Release `lab-ops-v*-codex-plugin.zip` (uses `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` to `~/.codex/skills/lab-ops/`.
+>    - **Tencent WorkBuddy / CodeBuddy**: Plugin → Release `lab-ops-v*-workbuddy-plugin.zip` (uses `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`, **not** the repo-root Google `plugin.json`); Skill → `lab-ops-v*-skill.zip` via UI upload or `~/.workbuddy/skills/lab-ops/`.
+>    - **DeepSeek Harness (DSH)**: Plugin → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"` (or `lab-ops-v*-dsh-plugin.zip`); Skill → `git clone -b skill` or `lab-ops-v*-skill.zip` to `<DSH_HOME>/skills/lab-ops/` (**do not** clone `main` directly into `skills/`).
+> 3. **Never install both Plugin and Standalone Skill in the same host**, and prefer minimal Release zips (excluding `tests/` and `docs/`).
+
 `lab-ops` ships empty templates with zero private data. One bilingual bundle includes both English and Chinese templates, bilingual CLI scripts, bilingual docs, and a bilingual offline dashboard — no separate language zips needed.
 
 **Never include your own `lab.config.json` or lab data when redistributing.** Use `python tests/pack_dist.py --format all --out dist` to build minimal-runtime, allowlist-checked archives (excluding `tests/`, `docs/`, `.git/`, and local files):
 
 - `lab-ops-v<ver>-google-plugin.zip`: Google Antigravity plugin bundle (`plugin.json`, `mcp_config.json`, `mcp/` offline read-only dashboard, `assets/logo.svg`, `rules/AGENTS.md`, `skills/lab-ops/`, and bilingual docs)
-- `lab-ops-v<ver>-skill.zip`: standalone Agent Skill bundle (flat root: `SKILL.md`, `references/`, `scripts/`, `assets/`, and bilingual docs) for DeepSeek Harness, Codex, and compatible hosts
+- `lab-ops-v<ver>-codex-plugin.zip`: OpenAI Codex plugin bundle (`.codex-plugin/plugin.json`, `.mcp.json`, `mcp/` offline read-only dashboard, `assets/logo.svg`, `skills/lab-ops/`, and bilingual docs)
+- `lab-ops-v<ver>-workbuddy-plugin.zip`: Tencent WorkBuddy / CodeBuddy plugin bundle (`.codebuddy-plugin/plugin.json`, `.mcp.json`, `mcp/` offline read-only dashboard, `assets/logo.svg`, `skills/lab-ops/`, and bilingual docs)
+- `lab-ops-v<ver>-dsh-plugin.zip`: DeepSeek Harness Cordis plugin bundle (`package.json`, `cordis.patch.yml`, `lib/index.js`, `lib/client.js`, `mcp/` offline read-only dashboard, `assets/logo.svg`, `skills/lab-ops/`, and bilingual docs)
+- `lab-ops-v<ver>-skill.zip`: standalone Agent Skill bundle (flat root: `SKILL.md`, `references/`, `scripts/`, `assets/`, and bilingual docs) for DeepSeek Harness, Codex, WorkBuddy, and compatible hosts
+
+**Offline browser fallback (`--serve`, CLI-only hosts)**: on any platform or terminal without an embedded UI panel, launch the exact same offline read-only dashboard strictly on `127.0.0.1` (zero external network calls, rejects writes with `405`):
+
+```bash
+python mcp/lab_ops_mcp.py --serve --open
+```
 
 ## Default Language & Switching
 
@@ -36,7 +56,15 @@ This enables `plugin.json`, the brand icon `assets/logo.svg`, `rules/AGENTS.md`,
 
 ## DeepSeek Harness (DSH)
 
-Extract `lab-ops-v<ver>-skill.zip` (or clone the flat `skill` branch, or copy `skills/lab-ops/`) into:
+**Native plugin mode with offline Web UI sidebar Dashboard (recommended)**:
+
+```bash
+dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"
+```
+
+Or extract `lab-ops-v<ver>-dsh-plugin.zip` and install that folder with `dsh plugin --profile web add <path>`. This mounts a **Lab Ops** sidebar entry serving the shared offline `mcp/dashboard.html` via same-origin routes (`/api/lab-ops/dashboard.html` and `/api/lab-ops/snapshot`), backed by `python mcp/lab_ops_mcp.py --snapshot-json` (zero npm runtime dependencies; non-web profiles never block waiting for `webServer`). Set `LAB_OPS_PYTHON` if your Python binary is in a non-standard path.
+
+**Standalone Skill mode**: extract `lab-ops-v<ver>-skill.zip` (or clone the flat `skill` branch, or copy `skills/lab-ops/`) into:
 
 ```
 <DSH_HOME>/skills/lab-ops/
@@ -44,10 +72,15 @@ Extract `lab-ops-v<ver>-skill.zip` (or clone the flat `skill` branch, or copy `s
 
 Start a new session and `lab-ops` appears in the skills list. Core `scripts/` stay pure Python 3.8+ stdlib with zero platform coupling (enforced by `preflight.py`).
 
-## Codex (Skill or Plugin)
+## OpenAI Codex (Plugin or Standalone Skill)
 
-- **Standalone Skill (recommended)**: extract `lab-ops-v<ver>-skill.zip` (or copy `skills/lab-ops/`) to `~/.codex/skills/lab-ops/` or `.codex/skills/lab-ops/`.
-- **Plugin mode**: load the repository root (or extracted `lab-ops-v<ver>-google-plugin.zip`) containing `plugin.json`.
+- **Plugin mode with offline Dashboard (recommended)**: extract `lab-ops-v<ver>-codex-plugin.zip` (contains `.codex-plugin/plugin.json`, `.mcp.json` using `"cwd": "."`, `mcp/`, `assets/logo.svg`, and `skills/lab-ops/`). MCP Apps-capable Codex surfaces render `ui://lab-ops/dashboard.html` natively; terminal-only Codex CLI falls back to structured Markdown summaries (or run `python mcp/lab_ops_mcp.py --serve --open` locally).
+- **Standalone Skill mode**: extract `lab-ops-v<ver>-skill.zip` (or copy `skills/lab-ops/`) to `~/.codex/skills/lab-ops/` or `.codex/skills/lab-ops/`.
+
+## Tencent WorkBuddy / CodeBuddy (Plugin or Standalone Skill)
+
+- **Plugin mode with offline Dashboard (recommended)**: extract `lab-ops-v<ver>-workbuddy-plugin.zip` (contains `.codebuddy-plugin/plugin.json`, `.mcp.json` using `${CODEBUDDY_PLUGIN_ROOT}`, `mcp/`, `assets/logo.svg`, and `skills/lab-ops/`). Webview/MCP Apps-capable hosts render the offline HTML widget directly; other modes return structured read-only Markdown (or run `python mcp/lab_ops_mcp.py --serve --open` locally).
+- **Standalone Skill mode**: import `lab-ops-v<ver>-skill.zip` via the WorkBuddy UI (**Experts · Skills · Connectors → Skills → Upload Skill**), or extract to `~/.workbuddy/skills/lab-ops/` (workspace: `.workbuddy/skills/lab-ops/`).
 
 ## Other Agent Skills Platforms
 

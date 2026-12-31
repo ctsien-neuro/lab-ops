@@ -35,7 +35,7 @@ import lab_equip  # noqa: E402
 import lab_protocol  # noqa: E402
 
 SERVER_NAME = "lab-ops-dashboard"
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "2.1.0"
 APP_URI = "ui://lab-ops/dashboard.html"
 APP_MIME = "text/html;profile=mcp-app"
 SUPPORTED_MCP_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
@@ -898,6 +898,7 @@ TOOLS = [
             "additionalProperties": False,
         },
         "_meta": {
+            "ui/resourceUri": APP_URI,
             "ui": {
                 "resourceUri": APP_URI,
                 "visibility": ["model", "app"],
@@ -1126,5 +1127,163 @@ def serve_stdio() -> int:
     return 0
 
 
+VALID_TABS = {"overview", "people", "projects", "ideas", "equipment", "protocols"}
+
+
+def _sanitize_tab(raw: str | None) -> str:
+    tab = str(raw or "overview")
+    return tab if tab in VALID_TABS else "overview"
+
+
+def _sanitize_lang(raw: str | None) -> str | None:
+    return raw if raw in ("zh", "en") else None
+
+
+def serve_http(
+    port: int = 0,
+    config_arg: str | None = None,
+    as_of_arg: str | None = None,
+    default_tab: str = "overview",
+    lang_arg: str | None = None,
+    open_browser: bool = False,
+) -> int:
+    """Serve the offline read-only Dashboard strictly on 127.0.0.1 (zero external calls)."""
+    import webbrowser
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import parse_qs, urlsplit
+
+    fixed_tab = _sanitize_tab(default_tab)
+    fixed_lang = _sanitize_lang(lang_arg)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+            raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self._send_bytes(status, "application/json; charset=utf-8", raw)
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urlsplit(self.path)
+            path = parsed.path
+            if path in ("/", "/api/lab-ops/dashboard.html"):
+                html = (
+                    DASHBOARD_HTML.read_text(encoding="utf-8")
+                    if DASHBOARD_HTML.exists()
+                    else "<html><body>Missing dashboard.html</body></html>"
+                )
+                self._send_bytes(200, "text/html; charset=utf-8", html.encode("utf-8"))
+                return
+            if path == "/api/lab-ops/health":
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "server": SERVER_NAME,
+                        "version": SERVER_VERSION,
+                        "read_only": True,
+                    },
+                )
+                return
+            if path == "/api/lab-ops/snapshot":
+                qs = parse_qs(parsed.query)
+                q_cfg = qs.get("config_path", [None])[0] or config_arg
+                q_as_of = qs.get("as_of", [None])[0] or as_of_arg
+                q_tab = _sanitize_tab(qs.get("tab", [fixed_tab])[0])
+                q_lang = _sanitize_lang(qs.get("lang", [None])[0]) or fixed_lang
+                snap = build_snapshot(
+                    config_arg=q_cfg,
+                    as_of_arg=q_as_of,
+                    initial_tab=q_tab,
+                    lang_arg=q_lang,
+                )
+                self._send_json(200, snap)
+                return
+            self._send_json(404, {"error": "not_found", "path": path})
+
+        def _reject_write(self) -> None:
+            self._send_json(405, {"error": "method_not_allowed", "read_only": True})
+
+        do_POST = _reject_write  # noqa: N815
+        do_PUT = _reject_write  # noqa: N815
+        do_PATCH = _reject_write  # noqa: N815
+        do_DELETE = _reject_write  # noqa: N815
+
+    server = ThreadingHTTPServer(("127.0.0.1", int(port)), Handler)
+    bound_port = server.server_address[1]
+    url = f"http://127.0.0.1:{bound_port}/"
+    print(f"Lab Ops Dashboard listening (read-only, offline): {url}", flush=True)
+    if open_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        return serve_stdio()
+
+    ap = argparse.ArgumentParser(
+        prog="lab_ops_mcp.py",
+        description="Lab Ops offline read-only Dashboard MCP Server & loopback viewer.",
+    )
+    ap.add_argument("--snapshot-json", action="store_true", help="Print a single read-only JSON snapshot and exit.")
+    ap.add_argument("--serve", action="store_true", help="Serve the offline read-only Dashboard on 127.0.0.1.")
+    ap.add_argument("--port", type=int, default=0, help="Loopback port for --serve (0 = auto ephemeral port).")
+    ap.add_argument("--open", action="store_true", help="Open the local browser URL when used with --serve.")
+    ap.add_argument("--config", dest="config_path", default=None, help="Optional path to lab.config.json or lab root.")
+    ap.add_argument("--as-of", dest="as_of", default=None, help="Optional YYYY-MM reference month.")
+    ap.add_argument("--tab", default="overview", help="Optional initial tab.")
+    ap.add_argument("--lang", choices=["auto", "zh", "en"], default=None, help="Optional UI language override.")
+    args = ap.parse_args(argv)
+
+    if args.snapshot_json:
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+        except Exception:
+            pass
+        snap = build_snapshot(
+            config_arg=args.config_path,
+            as_of_arg=args.as_of,
+            initial_tab=_sanitize_tab(args.tab),
+            lang_arg=_sanitize_lang(args.lang),
+        )
+        print(json.dumps(snap, ensure_ascii=False))
+        return 0
+
+    if args.serve:
+        return serve_http(
+            port=args.port,
+            config_arg=args.config_path,
+            as_of_arg=args.as_of,
+            default_tab=args.tab,
+            lang_arg=args.lang,
+            open_browser=args.open,
+        )
+
+    return serve_stdio()
+
+
 if __name__ == "__main__":
-    raise SystemExit(serve_stdio())
+    raise SystemExit(main())

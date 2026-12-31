@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "lab-ops-dashboard": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "${CODEBUDDY_PLUGIN_ROOT}/mcp/lab_ops_mcp.py"
+      ]
+    }
+  }
+}

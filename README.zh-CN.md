@@ -60,15 +60,29 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页同时提供两份最小运行包：`lab-ops-v2.0-google-plugin.zip` 与 `lab-ops-v2.0-skill.zip`；也可以 `git clone`）。
+> [!IMPORTANT]
+> **给 AI 助手的安装指令（For AI Agents Installing This Repo）**
+> 若用户只给了本仓库链接而未说明安装模式，动手前必须遵守以下 3 条规则：
+> 1. **先问再装**：向用户确认 ① 装 **完整插件模式**（推荐，含离线只读图形看板）还是 **纯 Skill 模式**；② 装到 **全局** 还是 **当前工作区**。
+> 2. **按宿主精准取包**，严禁盲目复制根目录清单或把 `main` 整仓克隆进 `skills/`：
+>    - **Google Antigravity**：插件 → Release `lab-ops-v*-google-plugin.zip`（或仓库根目录）放到 `~/.gemini/config/plugins/lab-ops/`；Skill → `lab-ops-v*-skill.zip`（或 `skills/lab-ops/`）放到 `~/.gemini/config/skills/lab-ops/`。
+>    - **OpenAI Codex**：插件 → Release `lab-ops-v*-codex-plugin.zip`（使用 `platforms/codex/.codex-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip` 放到 `~/.codex/skills/lab-ops/`。
+>    - **腾讯 WorkBuddy / CodeBuddy**：插件 → Release `lab-ops-v*-workbuddy-plugin.zip`（使用 `platforms/workbuddy/.codebuddy-plugin/plugin.json` + `.mcp.json`，**不要**误用仓库根的 Google `plugin.json`）；Skill → `lab-ops-v*-skill.zip`（客户端上传或 `~/.workbuddy/skills/lab-ops/`）。
+>    - **DeepSeek Harness（DSH）**：插件 → `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（或 `lab-ops-v*-dsh-plugin.zip`）；Skill → `git clone -b skill` 或 `lab-ops-v*-skill.zip` 放到 `<DSH_HOME>/skills/lab-ops/`（**不要**把 `main` 直接克隆进 `skills/`）。
+> 3. **同一宿主软件内严禁同时安装插件与独立 Skill**，并优先使用 Release 最小运行包（不含 `tests/`、`docs/`）。
 
-- **作为插件使用（含离线只读看板，Google Antigravity / Codex）**：直接把本仓库根目录（或解压 `lab-ops-v2.0-google-plugin.zip`）放到 `~/.gemini/config/plugins/lab-ops/`（或工作区 `.agents/plugins/lab-ops/`），或在 Codex 中作为本地插件目录加载。在 Google Antigravity 中可从右侧边栏（`+`）或左侧导航栏直接打开 **Lab Ops** 看板一览五套记录。
-- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v2.0-skill.zip`（或复制本仓库里的 `skills/lab-ops/`，或 `git clone -b skill` 克隆扁平 `skill` 分支）到对应平台的技能目录，例如：
-  - DeepSeek Harness：`~/.dsh/skills/lab-ops/`
-  - Google Antigravity（单技能模式）：`~/.gemini/config/skills/lab-ops/`
-  - Codex：`~/.codex/skills/lab-ops/`（或项目内 `.codex/skills/lab-ops/`）
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页提供 5 份最小运行集白名单包——1 份通用 Skill 包 + 4 份原生插件包，均内置同一份离线只读图形看板；也可以 `git clone`）。
 
-> **同一宿主软件内二选一**：插件包已内含完整 Skill，装了插件就不要再单独装一份 Skill 版 `lab-ops`，避免同名冲突与版本遮蔽。惯用 `git pull` 的 v1.x 老用户可直接切到扁平 `skill` 分支（`git fetch origin skill && git checkout -B skill origin/skill`）。
+| 平台 | 原生插件包（含离线只读图形看板） | 独立 Skill 包 / 兜底方案 |
+| --- | --- | --- |
+| **Google Antigravity** | `lab-ops-v2.1-google-plugin.zip`（原生 `plugin.json` + SEP-1865 `ui://` 侧边栏与全页） | `lab-ops-v2.1-skill.zip` → `~/.gemini/config/skills/lab-ops/` |
+| **OpenAI Codex** | `lab-ops-v2.1-codex-plugin.zip`（`.codex-plugin/plugin.json` + 使用 `"cwd": "."` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → `~/.codex/skills/lab-ops/` |
+| **腾讯 WorkBuddy** | `lab-ops-v2.1-workbuddy-plugin.zip`（`.codebuddy-plugin/plugin.json` + 使用 `${CODEBUDDY_PLUGIN_ROOT}` 的 `.mcp.json`） | `lab-ops-v2.1-skill.zip` → 客户端上传或 `~/.workbuddy/skills/lab-ops/` |
+| **DeepSeek Harness（DSH）** | `lab-ops-v2.1-dsh-plugin.zip` 或 `dsh plugin --profile web add "github:ctsien-neuro/lab-ops#dsh-plugin"`（Cordis 侧边栏看板） | `lab-ops-v2.1-skill.zip` 或 `git clone -b skill` → `<DSH_HOME>/skills/lab-ops/` |
+
+> **纯命令行宿主与 `--serve` 兜底**：在无内嵌 UI 面板的终端中，可执行 `python mcp/lab_ops_mcp.py --serve --open`，仅绑定 `127.0.0.1` 打开同一份零外网离线只读看板。
+>
+> **同一宿主软件内二选一**：所有插件包均已内含完整 `skills/lab-ops/`，装了插件就不要再单独装一份 Skill 版 `lab-ops`，避免同名冲突与版本遮蔽。惯用 `git pull` 的 v1.x 老用户可直接切到扁平 `skill` 分支（`git fetch origin skill && git checkout -B skill origin/skill`）。
 
 只要求 Python 3.8+，无第三方依赖。也可以完全不用 agent，直接跑脚本。
 
@@ -86,9 +100,10 @@ python skills/lab-ops/scripts/lab_check.py
 ## 目录结构
 
 ```
-plugin.json                 插件清单
+plugin.json                 Google Antigravity 插件清单（根目录保持纯净 Google 原生结构）
 mcp_config.json             本地只读看板的 stdio MCP 配置
-mcp/                        零依赖 Python 只读 MCP Server 与离线单文件 HTML 看板
+mcp/                        零依赖 Python 只读 MCP Server（--snapshot-json / --serve）与双通道离线 HTML 看板
+platforms/                  OpenAI Codex、腾讯 WorkBuddy、DeepSeek Harness（Cordis）三平台薄适配层
 assets/logo.svg             插件图标
 rules/AGENTS.md             插件级行为守则（仅启用插件时生效）
 skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill）：
@@ -97,11 +112,11 @@ skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill�
   scripts/                  init / check / roster / equip / archive / guard / lab_protocol
   assets/templates/         空模板、课题目录骨架、组内标准与系列模板（中文 + en/ 英文版）
 QUICKSTART.md / .zh-CN.md   人读的：一页上手（中英双语）
-INSTALL.md / .zh-CN.md      安装（插件与 Skill） / 接管 / 升级 / 分发前检查
+INSTALL.md / .zh-CN.md      安装（4 平台插件与 Skill） / 接管 / 升级 / 分发前检查
 CHANGELOG.md / .zh-CN.md    变更记录（中英双语）
-tests/                      smoke.py（63 条，覆盖五模块、中英双语全链路、协议系列、只读 MCP 看板、双目标白名单打包与 skill 分支同步）、
-                            preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
-                            pack_dist.py（最小运行集双目标打包）
+tests/                      smoke.py（69 条，覆盖五模块、中英双语全链路、协议系列、双通道看板、--serve 环回服务、三平台适配器与 5 包打包校验）、
+                            preflight.py（6 目标白名单与防泄露体检）、desensitize.py（脱敏）、
+                            pack_dist.py（最小运行集 5 包白名单打包与分支同步）
 docs/brand/                 横版深/浅色 SVG 标识与 512px PNG 图标
 docs/showcase/              Codex 演示图（zh/ 与 en/）及 v2.0 离线只读看板截图（dashboard/zh/ 与 dashboard/en/，虚构数据）
 docs/                       social-preview-1280x640.png（英文社交预览图）

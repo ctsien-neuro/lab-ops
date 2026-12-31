@@ -491,6 +491,15 @@
 
   const PROTOCOL_VERSION = "2026-01-26";
   const LANG_STORAGE_KEY = "labops_lang_pref";
+  const IS_HTTP_MODE = (function () {
+    try {
+      const qs = new URLSearchParams(window.location.search || "");
+      if (qs.get("transport") === "http") return true;
+      if (window.location.protocol === "http:" && window.location.hostname === "127.0.0.1" && window.parent === window) return true;
+      if (window.location.protocol === "http:" && String(window.location.pathname || "").indexOf("/api/lab-ops/") === 0) return true;
+    } catch (_e) {}
+    return false;
+  })();
   let nextRpcId = 1;
   const pending = new Map();
 
@@ -695,7 +704,7 @@
       toastCopied: "已复制指令，可粘贴到对话区执行",
       toastRefreshed: "已从本地 Markdown 重新读取",
       toastRefreshFail: "刷新失败：当前宿主未开放 serverTools",
-      offlineFallback: "Lab Ops 只读看板（离线 MCP App）：请在支持 MCP Apps 的宿主面板（如 Google Antigravity 侧边栏 / 全页 Lab Ops）中打开。"
+      offlineFallback: "Lab Ops 只读看板（离线版）：请在支持 MCP Apps 的宿主面板（Google Antigravity / OpenAI Codex / WorkBuddy）、DSH Web 侧边栏，或本机运行 python mcp/lab_ops_mcp.py --serve 打开。"
     },
     en: {
       appTitle: "Lab Ops Dashboard",
@@ -849,7 +858,7 @@
       toastCopied: "Copied prompt — paste in chat",
       toastRefreshed: "Reloaded from local Markdown",
       toastRefreshFail: "Refresh failed: host does not expose serverTools",
-      offlineFallback: "Lab Ops Read-Only Dashboard (offline MCP App). Open inside an MCP Apps host panel (e.g. Google Antigravity)."
+      offlineFallback: "Lab Ops Read-Only Dashboard (offline): open inside an MCP Apps host panel (Google Antigravity / OpenAI Codex / WorkBuddy), the DSH Web sidebar, or run python mcp/lab_ops_mcp.py --serve locally."
     }
   };
 
@@ -1004,6 +1013,18 @@
 
   async function sendPromptToChat(text, label) {
     const t = tr();
+    if (IS_HTTP_MODE) {
+      if (window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage(
+            { type: "lab-ops:prompt", text, label: label || "Lab Ops" },
+            window.location.origin
+          );
+        } catch (_e) {}
+      }
+      copyText(text);
+      return;
+    }
     if (hostCapabilities && hostCapabilities.message) {
       try {
         await rpcRequest("ui/message", {
@@ -1056,6 +1077,10 @@
 
   async function openSourceFile(uri) {
     if (!uri) return;
+    if (IS_HTTP_MODE) {
+      copyText(uri);
+      return;
+    }
     try {
       const res = await rpcRequest("com.google.antigravity/toggle-aux-pane", { tabType: "fileView", uri });
       if (res && res.isError) copyText(uri);
@@ -1064,7 +1089,44 @@
     }
   }
 
+  async function fetchHttpSnapshot(customConfig, customAsOf, customLang, silent) {
+    const prevConfig = currentConfigPath;
+    if (customConfig !== undefined) currentConfigPath = customConfig;
+    if (customAsOf !== undefined) currentAsOf = customAsOf;
+    const reqLang = customLang !== undefined ? customLang : langPref;
+    const params = new URLSearchParams();
+    params.set("tab", activeTab);
+    if (reqLang === "zh" || reqLang === "en") params.set("lang", reqLang);
+    if (currentConfigPath.trim()) params.set("config_path", currentConfigPath.trim());
+    if (currentAsOf.trim()) params.set("as_of", currentAsOf.trim());
+    try {
+      const resp = await fetch("/api/lab-ops/snapshot?" + params.toString(), { cache: "no-store" });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const sc = await resp.json();
+      if (sc && typeof sc === "object") {
+        const isFirst = !gotInitialData;
+        gotInitialData = true;
+        snapshot = sc;
+        if (isFirst && sc.initial_tab) activeTab = sc.initial_tab;
+        if (sc.meta && sc.meta.as_of && !currentAsOf) currentAsOf = sc.meta.as_of;
+        if (customConfig !== undefined && customConfig !== prevConfig) tipsCollapsed = null;
+        render();
+        if (!silent) showToast(tr().toastRefreshed);
+      }
+    } catch (_e) {
+      const root = document.getElementById("app");
+      if (root && !gotInitialData) {
+        root.innerHTML = `<div class="empty">${esc(tr().offlineFallback)}</div>`;
+      } else {
+        showToast(tr().toastRefreshFail);
+      }
+    }
+  }
+
   async function refreshSnapshot(customConfig, customAsOf, customLang) {
+    if (IS_HTTP_MODE) {
+      return fetchHttpSnapshot(customConfig, customAsOf, customLang, false);
+    }
     const prevConfig = currentConfigPath;
     if (customConfig !== undefined) currentConfigPath = customConfig;
     if (customAsOf !== undefined) currentAsOf = customAsOf;
@@ -2139,10 +2201,35 @@
   }
 
   async function boot() {
+    if (IS_HTTP_MODE) {
+      try {
+        const qs = new URLSearchParams(window.location.search || "");
+        const qTab = qs.get("tab");
+        if (qTab && ["overview", "people", "projects", "ideas", "equipment", "protocols"].includes(qTab)) activeTab = qTab;
+        const qCfg = qs.get("config_path");
+        if (qCfg) currentConfigPath = qCfg;
+        const qAsOf = qs.get("as_of");
+        if (qAsOf) currentAsOf = qAsOf;
+        const qLang = qs.get("lang");
+        const initLang = (qLang === "zh" || qLang === "en") ? qLang : undefined;
+        if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          applyTheme({ theme: "dark" });
+        } else {
+          applyTheme({ theme: "light" });
+        }
+        await fetchHttpSnapshot(undefined, undefined, initLang, true);
+      } catch (_err) {
+        const root = document.getElementById("app");
+        if (root && !gotInitialData) {
+          root.innerHTML = `<div class="empty">${esc(tr().offlineFallback)}</div>`;
+        }
+      }
+      return;
+    }
     try {
       const initRes = await rpcRequest("ui/initialize", {
         protocolVersion: PROTOCOL_VERSION,
-        appInfo: { name: "Lab Ops Dashboard", version: "2.0.0" },
+        appInfo: { name: "Lab Ops Dashboard", version: "2.1.0" },
         appCapabilities: {}
       });
       if (initRes) {
