@@ -1,15 +1,15 @@
 # 组内标准 Protocol 的约定（硬规则）
 
-这一份是 lab-ops 五个记录模块之一 group-protocol 的「规矩」。和组内已有 Protocol 的实际结构对得上。
+这一份是第五套记录「规」（组内标准 Protocol）的目录、命名、模板与版本细则。
 
 ## 1. 放在哪
 
-组内标准总目录：`实验资源/组内标准/`（在 `lab.config.json` 的 `paths.group_standards`；没设就用 `projects_root` 的上级目录推导）。
+组内标准总目录：默认 `protocols/`，可在 `lab.config.json` 的 `paths.group_standards` 自定义（例如 `实验资源/组内标准`；旧库未填该字段时会自动识别已有的 `实验资源/组内标准/`）。
 
-当前结构（可作为范例）：
+目录结构示例（以根目录 `<组内标准>/` 表示）：
 
 ```
-实验资源/组内标准/
+<组内标准>/
 ├── <系列分类，可选>/
 │   ├── 00-说明-<系列名>….md            ← 说明文档，不是 Protocol
 │   ├── 02-协议-<主题A>/
@@ -48,7 +48,7 @@
 | 版本 | `v1`（首次）；`v1.1`、`v2.0`（改版） | 只有 vN 或 vN.N |
 | 日期 | `YYYY-MM-DD` | 本版定稿日；改版日 |
 | 文件状态 | `现行版` / `已归档` | 现行版永远是「现行版」，归档副本改成「已归档」 |
-| 维护位置 | `` `实验资源/组内标准/<分类>/<同名文件夹>/` `` | 相对 workspace 根路径，反引号包住，末尾 `/` |
+| 维护位置 | `` `<组内标准>/<分类>/<同名文件夹>/` `` | 相对实验室根目录路径，反引号包住，末尾 `/` |
 | 适用范围 | 一句话 | 适用于什么，必要时写研究类型 |
 | 关联示例 | 具体示例，没有写「无」 | 不要写空话 |
 | 一句话标准 | **加粗的一句话** | 这份 Protocol 的底线，能被引用 |
@@ -103,7 +103,7 @@
 
 ## 5. 命令
 
-在本技能目录下（如 `~/.dsh/skills/lab-ops`）：
+脚本自动按统一优先级读取 `lab.config.json` 的 `paths.group_standards`（也可用 `--config <路径>` 或 `--standards-dir <目录>` 覆盖）：
 
 ```powershell
 # 新建骨架（版本 v1，日期今天）
@@ -112,19 +112,34 @@ python scripts/lab_protocol.py new --name "02-协议-<主题>" --title "<标题>
 # 改版（先 revise，再改正文！）
 python scripts/lab_protocol.py revise "<文件路径或文件名>" --level minor --change "改了什么" --why "为什么"
 
-# 体检单个文件 / 整个目录
-python scripts/lab_protocol.py check <文件或目录>
+# 体检单个文件 / 整个组内标准目录（全库体检 lab_check.py 也会自动调用）
+python scripts/lab_protocol.py check [文件或目录]
 
-# 看现有 Protocol 的版本一览
+# 把早期旧式列表变更记录转为四列表格（默认只预览，确认后加 --apply 写入）
+python scripts/lab_protocol.py migrate "<文件路径或文件名>" [--apply]
+
+# 系列管理：新建 00-说明-<系列名>.md 总纲 / 查看所有系列与说明文档状态
+python scripts/lab_protocol.py series new --name "<系列名>" [--title "<系列标题>"]
+python scripts/lab_protocol.py series list
+
+# 按系列与独立标准查看现有 Protocol 的版本一览
 python scripts/lab_protocol.py list
 ```
 
 `check` 的 ERROR 包括：缺字段/版本日期格式不对/文件状态不对/文件夹与文件不同名/占位符残留/找不到变更记录或最后一行版本日期不符。
 warning 提示：缺模板建议小节、变更记录是旧式列表（只 warn 不强制）。
 
-## 6. 系列说明文档的同步
+## 6. 协议系列（Series）排序与说明文档同步
 
-有系列说明文档时（系列根目录的 `00-说明-….md`），它通常在第 3 节列出该系列的全部 Protocol、第 7 节写目录与归档约定。
-**在该系列里新增、删除或改归口时**，必须同步更新它的相应章节和末尾变更记录（它自己也有版本）。
+一个分类子目录就是一个「协议系列」（例如 `论文写作/`、`数据规范/`）。模板见 `assets/templates/group-protocol-series.md`：
+
+- **命名与多模式排序**（优先级由高到低）：
+  1. 系列说明文档 `00-说明-*.md` 第 3 节目录表中的出现顺序（推荐，不改文件名、零破坏）；
+  2. 单份 Protocol 元数据表中的可选 `序号` 字段（新建时可用 `--order 01` 写入）；
+  3. 文件名/文件夹名的编号前缀或子编号（如 `01-协议-xxx`、`02-协议-01-xxx`、`02-协议-02-xxx`）。
+- **自动一致性检查**（由 `lab_protocol.py check` 与 `lab_check.py` 执行）：
+  - 若系列目录内包含 `≥ 2` 份 Protocol 且尚无 `00-说明-*.md` → **非阻塞提示（`warn`）**，建议用 `series new` 建立总纲；
+  - 若已有 `00-说明-*.md`，目录里新增了未登记的 Protocol → **非阻塞提示（`warn`）**，提醒同步目录表与变更记录；
+  - 若 `00-说明-*.md` 里引用了目录中已不存在的 Protocol → **报错（`ERROR`）**，防止幽灵引用。
 
 `00-说明-…` 文件同样遵守「文件名不带版本、头部有版本、末尾变更记录」。

@@ -1,10 +1,18 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lab-ops-logo-horizontal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/lab-ops-logo-horizontal-light.svg">
+    <img src="docs/brand/lab-ops-logo-horizontal-light.svg" alt="lab-ops — 五本记录本，一间实验室" width="420">
+  </picture>
+</p>
+
 # lab-ops
 
 **语言：** [English](README.md) | 简体中文
 
 **GitHub：** <https://github.com/ctsien-neuro/lab-ops> · **作者：** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-实验室记录骨架：**人 · 事 · 思 · 器 · 规**——人员名单、课题、灵感收件箱、仪器台账、组内标准 Protocol；五套纯 Markdown 记录，配一组只读校验脚本。
+实验室记录骨架：**人 · 事 · 思 · 器 · 规**——五套纯 Markdown 记录，**全方位中英双语**（模板 / 脚本 / 文档 / 离线只读插件看板默认自动跟随实验室语言）。
 
 给 PI 用。数据存在你自己的电脑上，不联网，不进数据库；出问题用记事本就能改。
 
@@ -12,17 +20,13 @@
 
 | 模块 | 记录什么 | 自动检查什么 |
 | --- | --- | --- |
-| 人员 | 在校名单、毕业生名录 | 年级按入学年月重算，毕业到期未转档会点名 |
-| 课题 | 索引 + 每课题一个目录（立项书 / 档案 / 协议 / 记录 / 归档） | 索引与目录是否对得上、档案是否停更 |
-| 灵感 | 收件箱，四条件齐了才升格成课题 | 积压超过 90 天的待判想法 |
-| 设备 | 主台账 + 可选单机档案 | 所有「下次*」列的到期项、日期倒挂 |
-| 组内标准 Protocol | `实验资源/组内标准/` 下的通用 Protocol（模板成文、命名、归档、改版） | 文件夹与文件同名、七字段、版本/日期/变更记录一致 |
+| 人员（人） | 在校名单、毕业生名录 | 年级按入学年月重算，毕业到期未转档会点名 |
+| 课题（事） | 索引 + 每课题一个目录（立项书 / 档案 / 协议 / 记录 / 归档） | 索引与目录是否对得上、档案是否停更 |
+| 灵感（思） | 收件箱，四条件齐了才升格成课题 | 积压超过 90 天的待判想法 |
+| 设备（器） | 主台账 + 可选单机档案 | 所有「下次*」列的到期项、日期倒挂 |
+| 组内标准 Protocol（规） | `protocols/`（或 `paths.group_standards`）下的全组通用 Protocol（固定模板成文、命名、归档、改版，`scripts/lab_protocol.py`） | 文件夹与文件同名、七字段、版本/日期/变更记录一致（由 `lab_check.py` 一并体检） |
 
-## 组内标准 Protocol
-
-**group-protocol** 是第五套记录，和人员、课题、灵感、设备并列。讨论完，说一句「把刚才讨论写成 protocol 并归档」，agent 就按固定模板成文、命名、存进 `实验资源/组内标准/`；
-改版时旧版进 `归档/`、版本号 +1、变更记录追加一行。规则见 `references/group-protocol.md`，
-命令是 `scripts/lab_protocol.py`（new / revise / check / list）。
+`lab_check.py` 一次只读过完五套记录。组内讨论定下一套通用做法后，直接对 agent 说一句「把刚才讨论写成 protocol 并归档」，就会按固定模板成文存入组内标准目录；改版时旧版自动归档、版本号递增并追加变更记录。
 
 ## 使用效果（Codex 桌面 App 风格演示）
 
@@ -40,6 +44,14 @@
 | --- | --- |
 | ![设备到期](docs/showcase/codex/zh/05-equipment-due.png) | ![组内标准 Protocol](docs/showcase/codex/zh/06-group-protocol.png) |
 
+### 插件离线只读看板（Google Antigravity）
+
+> 由真实 `mcp/dashboard.html` 离线渲染，演示数据全部虚构（`~/demo-lab`），默认跟随 `lab.config.json["language"]`（如需切换，打开右上角「目录 / 口径」抽屉），零外链、零联网。
+
+| 总览与可执行引导 | 组内标准 Protocol 系列视图 |
+| --- | --- |
+| ![看板总览与可执行引导](docs/showcase/dashboard/zh/01-overview.png) | ![组内标准 Protocol 系列视图](docs/showcase/dashboard/zh/02-protocol-series.png) |
+
 ## 它不做什么
 
 - 不替你做判断。它管记录，不管人。
@@ -48,37 +60,51 @@
 
 ## 安装
 
-仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页有 `lab-ops-v1.3-public.zip`；也可以 `git clone`）。
+仓库：<https://github.com/ctsien-neuro/lab-ops>（Release 页同时提供两份最小运行包：`lab-ops-v2.0-google-plugin.zip` 与 `lab-ops-v2.0-skill.zip`；也可以 `git clone`）。
 
-把 `lab-ops/` 放进 agent 的技能目录：
+- **作为插件使用（含离线只读看板，Google Antigravity / Codex）**：直接把本仓库根目录（或解压 `lab-ops-v2.0-google-plugin.zip`）放到 `~/.gemini/config/plugins/lab-ops/`（或工作区 `.agents/plugins/lab-ops/`），或在 Codex 中作为本地插件目录加载。在 Google Antigravity 中可从右侧边栏（`+`）或左侧导航栏直接打开 **Lab Ops** 看板一览五套记录。
+- **作为独立 Skill 使用（DeepSeek Harness、Google Antigravity、Codex 及其他支持 Agent Skills 约定的平台）**：解压 `lab-ops-v2.0-skill.zip`（或复制本仓库里的 `skills/lab-ops/`，或 `git clone -b skill` 克隆扁平 `skill` 分支）到对应平台的技能目录，例如：
+  - DeepSeek Harness：`~/.dsh/skills/lab-ops/`
+  - Google Antigravity（单技能模式）：`~/.gemini/config/skills/lab-ops/`
+  - Codex：`~/.codex/skills/lab-ops/`（或项目内 `.codex/skills/lab-ops/`）
 
-- DeepSeek Harness：`~/.dsh/skills/lab-ops/`
-- Claude Code：`~/.claude/skills/lab-ops/`
+> **同一宿主软件内二选一**：插件包已内含完整 Skill，装了插件就不要再单独装一份 Skill 版 `lab-ops`，避免同名冲突与版本遮蔽。惯用 `git pull` 的 v1.x 老用户可直接切到扁平 `skill` 分支（`git fetch origin skill && git checkout -B skill origin/skill`）。
 
 只要求 Python 3.8+，无第三方依赖。也可以完全不用 agent，直接跑脚本。
 
 ## 开始用
 
 ```bash
-python scripts/lab_init.py --root ~/lab --collab open
-python scripts/lab_check.py
+python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open --lang zh
+python skills/lab-ops/scripts/lab_check.py
 ```
 
-先读 `QUICKSTART.md`（一页，给 PI 的日常操作），安装与接管已有目录见 `INSTALL.md`。
+（若安装的是独立 Skill 压缩包，在技能目录内直接运行 `python scripts/lab_init.py` 与 `python scripts/lab_check.py`。）
+
+先读 [QUICKSTART.zh-CN.md](QUICKSTART.zh-CN.md)（一页，给 PI 的日常操作），插件与技能安装、双语默认原则、接管已有目录见 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)。
 
 ## 目录结构
 
 ```
-SKILL.md            agent 读的：路由与通则
-QUICKSTART.md       人读的：一页上手
-INSTALL.md          安装 / 接管 / 升级 / 分发前检查
-references/         各模块的细则、可改与不可改的边界（含 group-protocol）
-scripts/            init / check / roster / equip / archive / guard / lab_protocol
-tests/              smoke.py（38 条，覆盖全部功能，含 group-protocol 模块）、
-                    preflight.py（发布前体检）、desensitize.py（脱敏）
-assets/templates/   空模板、课题目录骨架与 group-protocol 模板
-docs/showcase/      Codex 桌面 App 风格演示图（虚构数据，分 zh/ 与 en/）
-docs/               social-preview-1280x640.png（英文社交预览图）
+plugin.json                 插件清单
+mcp_config.json             本地只读看板的 stdio MCP 配置
+mcp/                        零依赖 Python 只读 MCP Server 与离线单文件 HTML 看板
+assets/logo.svg             插件图标
+rules/AGENTS.md             插件级行为守则（仅启用插件时生效）
+skills/lab-ops/             单一事实源（完整独立的标准 Agent Skill）：
+  SKILL.md                  agent 读的：路由与通则
+  references/               五个模块的细则（中文 + en/ 英文版）
+  scripts/                  init / check / roster / equip / archive / guard / lab_protocol
+  assets/templates/         空模板、课题目录骨架、组内标准与系列模板（中文 + en/ 英文版）
+QUICKSTART.md / .zh-CN.md   人读的：一页上手（中英双语）
+INSTALL.md / .zh-CN.md      安装（插件与 Skill） / 接管 / 升级 / 分发前检查
+CHANGELOG.md / .zh-CN.md    变更记录（中英双语）
+tests/                      smoke.py（63 条，覆盖五模块、中英双语全链路、协议系列、只读 MCP 看板、双目标白名单打包与 skill 分支同步）、
+                            preflight.py（白名单与防泄露体检）、desensitize.py（脱敏）、
+                            pack_dist.py（最小运行集双目标打包）
+docs/brand/                 横版深/浅色 SVG 标识与 512px PNG 图标
+docs/showcase/              Codex 演示图（zh/ 与 en/）及 v2.0 离线只读看板截图（dashboard/zh/ 与 dashboard/en/，虚构数据）
+docs/                       social-preview-1280x640.png（英文社交预览图）
 ```
 
 ## 定制

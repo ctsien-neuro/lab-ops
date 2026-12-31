@@ -1,115 +1,112 @@
-# 快速上手
+**English** | [简体中文](QUICKSTART.zh-CN.md)
 
-给 PI 的一页说明。装完之后按这个顺序走一遍，大概二十分钟。
+# Quick Start
 
-## 一、先把它跑起来
+A one-page guide for PIs. Walk through this once after installing — it takes about 20 minutes.
 
-**新实验室**：
+## 1. Get started
+
+**New lab**:
 
 ```bash
-python scripts/lab_init.py --root D:\lab --collab open
+python scripts/lab_init.py --root ~/lab --collab open --lang en
 ```
 
-`--collab` 是写权限模式：`open`（谁都能改）/ `file`（立项书 PI 独占）/ `field`（每节标注）/ `pi-only`（只有 PI 写）。选错不要紧，改 `lab.config.json` 一行就行。
+- `--lang`: `en` or `zh` (if omitted, detects your system locale and writes `"language"` to `lab.config.json`).
+- `--collab`: write-permission mode — `open` (anyone edits) / `file` (proposals and group Protocols PI-only) / `field` (per-section notes) / `pi-only` (PI writes only). You can change it later in `lab.config.json`.
 
-**已经有目录**：不要搬家，手写一份 `lab.config.json` 把 `paths` 指过去（格式见 `INSTALL.md`）。
+**Existing folder**: do not move or rename your files. Write a `lab.config.json` pointing `paths` to your existing files (see [INSTALL.md](INSTALL.md)).
 
-跑一下体检，确认结构正常：
+Run a read-only check to confirm everything lines up:
 
 ```bash
 python scripts/lab_check.py
 ```
 
-## 二、六件日常事
+## 2. Six daily tasks
 
-### 1. 有人进组
+### 1. New member joins
 
-打开 `people/TEAM.md`，在「名单」表加一行：姓名、拼音、缩写、姓氏、身份、入学、预计毕业。
+Open `people/TEAM.md` and add a row under `## Roster`: Name, Romanized, Initials, Surname, Role, Enrolled, Expected Grad.
 
-「身份」写 `硕士` / `博士` / `博士后` / `其他`，留空按硕士。年级不用自己算——脚本会按入学年月重算。
+Set `Role` to `Master's` / `PhD` / `Postdoc` / `Other`. Never compute program years by hand — scripts recompute them from `Enrolled`.
 
-### 2. 有人毕业
+### 2. Someone graduates
 
-六月前后跑：
-
-```bash
-python scripts/lab_check.py        # 会列出该毕业和已过期的人
-```
-
-确认毕业后转档，不是删除：从 `TEAM.md` 移出，在 `ALUMNI.md` 加一行（去向不确定写「待补」）。
-
-### 3. 开一个课题
-
-必须四条同时满足才建目录：一句话问题、一条可证伪的假设、至少一条证据或明确空白、你同意。
+Around graduation month, run:
 
 ```bash
-python scripts/lab_init.py --new-project 张三/痛觉敏化
+python scripts/lab_check.py        # flags due and overdue graduations
 ```
 
-然后在 `projects/INDEX.md` 的「课题一览」加一行（别忘了「目录」列）。
+Transfer confirmed graduates from `TEAM.md` to `ALUMNI.md` — never delete history (write `TBD` if destination is unconfirmed).
 
-### 4. 有个想法
+### 3. Start a new project
 
-先记进 `ideas/IDEAS.md`，**不要**急着建课题目录。空目录会让"做到哪了"变成幻觉。
-
-### 5. 买设备 / 该维护了
-
-`equipment/EQUIPMENT.md` 加一行。周期拿不准先问：
+Create a project folder only when all four criteria hold: one-sentence question, falsifiable hypothesis, evidence or defined gap, and PI approval.
 
 ```bash
-python scripts/lab_equip.py --name 正置荧光显微镜
+python scripts/lab_init.py --new-project alice/sleep-spindles
 ```
 
-它按类别给建议值和依据，你填的值优先。
+Then add one row under `## Active Projects` in `projects/INDEX.md` (including the `Folder` column).
 
-### 6. 写组内标准 Protocol
+### 4. Capture an idea
 
-讨论出一个可以复用的方法后，对 agent 说：
+Log it in `ideas/IDEAS.md` first — do **not** create an empty project folder prematurely.
 
-> 把刚才讨论写成 protocol 并归档
+### 5. Add or maintain equipment
 
-agent 会按 `references/group-protocol.md` 的固定模板成文、命名，放进 `实验资源/组内标准/`；
-旧版进 `归档/`、版本号 +1。`lab.config.json` 的 `paths.group_standards` 指向组内标准目录
-（没设就按 `实验资源/组内标准` 约定推导）。详细规则：`references/group-protocol-conventions.md`。
-
-## 三、日常怎么跟 agent 说
-
-不需要记命令，正常说话就行：
-
-- 「小李现在做的是什么」→ 会先核对撞名，再读档案
-- 「张三这个月进展」→ 读她课题的 `01-档案.md`
-- 「组里现在有哪几个课题」→ 列出索引里的课题与状态
-- 「加个新生，叫……」→ 按模板补一行
-- 「这台离心机什么时候该维护」→ 查台账并算到期
-- 「把刚才讨论写成 protocol 并归档」→ 按 group-protocol 模块的规则成文并归档
-
-agent 会自己加载 `lab-ops` 技能、跑体检、按协作模式判断能不能写。
-
-## 四、每月 / 每年
+Add a row to `equipment/EQUIPMENT.md`. Unsure about the interval? Ask the helper:
 
 ```bash
-python scripts/lab_check.py          # 每月一次就够
-python scripts/lab_check.py --json   # 给定时任务用
+python scripts/lab_equip.py --name "Confocal Microscope" --lang en
 ```
 
-它会查：名单年级是否自洽、该毕业的人有没有转档、课题索引与目录是否对得上、设备有没有到期、灵感是否积压。
+It suggests a starting point with basis; your entered values always take precedence.
 
-**有退出码 1 就说明有事要做**，输出里逐条点名。
+### 6. File a group Protocol
 
-## 五、三个常见误区
+Once a lab discussion settles on a shared workflow, tell your agent:
 
-1. **别手算年级**。跨 9 月会跳一级，手算必错；漏跑定时任务时按入学年月重算。
-2. **别删行**。毕业、结题、设备报废都是「移到另一份记录」，删了就永久丢失。
-3. **别建空档**。没有假设的想法放收件箱，等问题、假设、证据齐了再建目录。
+> Turn our discussion into a versioned group Protocol and file it
 
-## 六、出问题了先看这几处
+The agent drafts it from the fixed template (`references/en/group-protocol.md`) inside `paths.group_standards` (default `protocols/`). Related Protocols can be grouped into a series with `series new`. Revisions archive prior versions to `archive/`, bump the version, and append a row to `## Change Log`.
 
-| 现象 | 先查 |
+## 3. Talking to your agent
+
+No need to memorize commands — speak plainly:
+
+- "What is Maya currently working on?" → checks collisions, then reads her record
+- "List all active projects and statuses" → reads `projects/INDEX.md`
+- "Add a new PhD student starting 2026-09" → appends a row from the template
+- "When is the centrifuge next due?" → checks ledger dates
+- "Turn our discussion into a versioned group Protocol" → drafts, names, and files it
+- "Open the Lab Ops dashboard" → opens the offline read-only Dashboard in Google Antigravity (follows `lab.config.json["language"]`; override inside **Scope / Settings**)
+
+## 4. Monthly / annual audit
+
+```bash
+python scripts/lab_check.py          # once a month is plenty
+python scripts/lab_check.py --json   # for scheduled jobs
+```
+
+It checks all five record books in one read-only pass: roster years and graduations, project index vs. folders, stale pending ideas, due equipment dates, and Group Protocol / series consistency. Exit code `1` means items need attention.
+
+## 5. Three common pitfalls
+
+1. **Never compute years by hand.** Crossing the entry month shifts every cohort; always recompute from `Enrolled`.
+2. **Never delete rows.** Graduation, project closure, and retirement are archival transfers.
+3. **Never create empty project folders.** Raw ideas stay in `ideas/IDEAS.md` until all four promotion criteria hold.
+
+## 6. Troubleshooting
+
+| Symptom | Check first |
 | --- | --- |
-| 脚本说找不到配置 | 人在不在实验室根目录？看输出里的「来源」那行 |
-| 体检报「缺 ## 名单 小节」 | 文件被改过结构，把标题补回去 |
-| 归档做错了 | 索引有 `INDEX.md.bak-<时间戳>`，拷回去；再把 `_archive/` 下的目录移回原位 |
-| 数字对不上 | 先看「来源」是不是另一个实验室的配置 |
-| 想改规矩 | `lab.config.json`：学制、协作模式、路径 |
+| Config not found | Are you inside the lab root? Check the `Source` line or set `LAB_CONFIG` |
+| Missing `## Roster` warning | Restore the H2 heading so table lookup stays scoped |
+| Archived the wrong project | Restore `INDEX.md.bak-<timestamp>` and move the folder back from `_archive/` |
+| Numbers look wrong | Check `Source` to verify it points to the right lab |
+| Change rules or language | Edit `lab.config.json`: `academic`, `collaboration.mode`, `paths`, `language` (`en` / `zh`) |
 
-改完脚本要验证的话，跑 `python tests/smoke.py`（38 条，全绿才发布）。
+Run `python tests/smoke.py` (63 cases) after editing any script.

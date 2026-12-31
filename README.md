@@ -1,10 +1,18 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lab-ops-logo-horizontal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/lab-ops-logo-horizontal-light.svg">
+    <img src="docs/brand/lab-ops-logo-horizontal-light.svg" alt="lab-ops — Five record books, one lab" width="420">
+  </picture>
+</p>
+
 # lab-ops
 
 **English** | [简体中文](README.zh-CN.md)
 
 **GitHub:** <https://github.com/ctsien-neuro/lab-ops> · **Author:** Cheng Qian · ORCID: 0000-0001-7573-3717
 
-Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, plus a set of read-only validation scripts.
+Lab records in plain Markdown: **people · projects · ideas · equipment · group protocols**, fully bilingual (**English & Simplified Chinese**) with zero-dependency read-only scripts and an offline read-only plugin dashboard.
 
 Built for PIs. Data stays on your own computer — no network, no database, no LLM calls. If something looks wrong, open the file in Notepad and fix it.
 
@@ -16,15 +24,9 @@ Built for PIs. Data stays on your own computer — no network, no database, no L
 | Projects | One index + one folder per project (proposal / project file / protocols / records / archive) | Index ↔ folder consistency; stale project files |
 | Ideas | Idea inbox; a thought is promoted to a project only when all four conditions are met | Pending ideas older than 90 days |
 | Equipment | Master ledger + optional per-instrument files | Due dates in every "next…" column; reversed dates |
-| Group Protocols | Lab-wide standard Protocols in the configured group-standards directory (fixed template, naming, archive, versioning) | Folder/file name match; seven metadata fields; version/date/change-log consistency |
+| Group Protocols | Lab-wide standard Protocols in `protocols/` (or `paths.group_standards`) — fixed template, naming, archive, and versioning via `scripts/lab_protocol.py` | Folder/file name match; seven metadata fields; version/date/change-log consistency (checked automatically by `lab_check.py`) |
 
-## Group Protocols
-
-**group-protocol** is the fifth record book, alongside people, projects, ideas and equipment. After a discussion settles, just say:
-
-> Turn the discussion above into a Protocol and file it.
-
-The agent writes it in the fixed template, names it, and stores it in the configured group-standards directory. On revision, the old version moves to the archive subfolder, the version number is bumped, and a change-log row is appended. Rules: `references/group-protocol.md`. Commands: `scripts/lab_protocol.py` (`new` / `revise` / `check` / `list`).
+`lab_check.py` audits all five record books in a single read-only pass. After a lab discussion settles on a shared workflow, just tell your agent *"Turn the discussion above into a Protocol and file it"* — it creates or revises the Protocol under `paths.group_standards` and archives prior versions automatically.
 
 ## In action — Codex desktop-style demo
 
@@ -42,6 +44,14 @@ The agent writes it in the fixed template, names it, and stores it in the config
 | --- | --- |
 | ![Equipment due](docs/showcase/codex/en/05-equipment-due.png) | ![Group Protocol](docs/showcase/codex/en/06-group-protocol.png) |
 
+### Offline read-only Plugin Dashboard (Google Antigravity)
+
+> Rendered directly from `mcp/dashboard.html` with 100% fictional data (`~/demo-lab`). Follows `lab.config.json["language"]` automatically (override inside **Scope / Settings**). Zero external network calls or CDNs.
+
+| Overview & actionable hints | Group Protocol Series view |
+| --- | --- |
+| ![Dashboard overview and actionable hints](docs/showcase/dashboard/en/01-overview.png) | ![Group Protocol Series view](docs/showcase/dashboard/en/02-protocol-series.png) |
+
 ## What it does not do
 
 - It does not make decisions for you. It keeps records; it doesn't manage people.
@@ -50,37 +60,48 @@ The agent writes it in the fixed template, names it, and stores it in the config
 
 ## Install
 
-Repository: <https://github.com/ctsien-neuro/lab-ops> (the Releases page has `lab-ops-v1.3-public.zip`; `git clone` works too).
+Repository: <https://github.com/ctsien-neuro/lab-ops> (Releases ship both minimal-runtime zips — `lab-ops-v2.0-google-plugin.zip` and `lab-ops-v2.0-skill.zip`; `git clone` works too).
 
-Put the `lab-ops/` folder in your agent's skills directory:
+- **As a plugin with offline read-only Dashboard (Google Antigravity / Codex)**: put the repository root (or the extracted `lab-ops-v2.0-google-plugin.zip`) into `~/.gemini/config/plugins/lab-ops/` (or `.agents/plugins/lab-ops/` in a workspace), or load it as a local plugin directory in Codex. In Google Antigravity, open **Lab Ops** from the side pane (`+`) or left sidebar to browse all five record books in a read-only offline view.
+- **As a standalone Skill (DeepSeek Harness, Google Antigravity, Codex, and other Agent Skills-compatible platforms)**: extract `lab-ops-v2.0-skill.zip` — or copy `skills/lab-ops/` from this repo, or clone the flat `skill` branch via `git clone -b skill` — into your agent's skills directory, e.g. `~/.dsh/skills/lab-ops/` (DeepSeek Harness), `~/.gemini/config/skills/lab-ops/` (Google Antigravity), or `~/.codex/skills/lab-ops/` (Codex).
 
-- DeepSeek Harness: `~/.dsh/skills/lab-ops/`
-- Claude Code: `~/.claude/skills/lab-ops/`
+> **Install one copy per host app**: the plugin bundle already includes `skills/lab-ops/`, so install either the plugin OR the standalone Skill in the same host — not both. Existing v1.x `git clone` users can stay on flat `git pull` updates by running `git fetch origin skill && git checkout -B skill origin/skill`.
 
 Requires Python 3.8+ only; no third-party dependencies. You can also run the scripts without an agent.
 
 ## Get started
 
 ```bash
-python scripts/lab_init.py --root ~/lab --collab open
-python scripts/lab_check.py
+python skills/lab-ops/scripts/lab_init.py --root ~/lab --collab open --lang en
+python skills/lab-ops/scripts/lab_check.py
 ```
 
-Read `QUICKSTART.md` first (one page for PIs; the detailed in-repo docs are currently in Chinese). For installation and adopting an existing folder, see `INSTALL.md`.
+(If you installed the standalone skill zip, run `python scripts/lab_init.py` and `python scripts/lab_check.py` from inside the skill folder.)
+
+Read [QUICKSTART.md](QUICKSTART.md) first (one page for PIs). For installation, plugin packaging, bilingual defaults, and adopting an existing folder, see [INSTALL.md](INSTALL.md).
 
 ## Repository layout
 
 ```
-SKILL.md            agent-facing routing and general rules
-QUICKSTART.md       one-page hands-on guide for PIs
-INSTALL.md          install / adopt / upgrade / pre-release checks
-references/         detailed rules for every module (incl. group-protocol), and what may or may not be changed
-scripts/            init / check / roster / equip / archive / guard / lab_protocol
-tests/              smoke.py (38 cases, covers all features incl. the group-protocol module),
-                    preflight.py (pre-release check), desensitize.py (privacy scan)
-assets/templates/   empty templates, project folder skeleton, group-protocol template
-docs/showcase/      Codex desktop-style demo screens (fictional data) — zh/ and en/
-docs/               social-preview-1280x640.png
+plugin.json                 plugin manifest
+mcp_config.json             local stdio MCP server entry for the read-only dashboard
+mcp/                        zero-dependency Python MCP server + offline single-file HTML dashboard
+assets/logo.svg             plugin icon
+rules/AGENTS.md             plugin-level guardrails (active when plugin is enabled)
+skills/lab-ops/             single-source standalone Agent Skill:
+  SKILL.md                  agent-facing routing and general rules
+  references/               detailed rules for all five modules (Chinese + en/)
+  scripts/                  init / check / roster / equip / archive / guard / lab_protocol
+  assets/templates/         empty templates, project skeleton, group-protocol & series (Chinese + en/)
+QUICKSTART.md / .zh-CN.md   one-page hands-on guide for PIs (English & Chinese)
+INSTALL.md / .zh-CN.md      install (plugin & skill) / adopt / upgrade / pre-release checks
+CHANGELOG.md / .zh-CN.md    release history (English & Chinese)
+tests/                      smoke.py (63 cases, covers all five modules, full EN/ZH bilingual parity, Protocol Series, MCP dashboard, dual packaging, and skill branch sync),
+                            preflight.py (allowlist & privacy check), desensitize.py (privacy scan),
+                            pack_dist.py (minimal allowlist packager for skill & Google plugin)
+docs/brand/                 horizontal dark/light SVG logo & 512px PNG mark
+docs/showcase/              Codex demo screens (zh/ and en/) and v2.0 offline dashboard screenshots (dashboard/zh/ and dashboard/en/, fictional data)
+docs/                       social-preview-1280x640.png
 ```
 
 ## Customization

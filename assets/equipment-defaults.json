@@ -1,76 +1,106 @@
 {
   "version": 1,
-  "note": "周期只是起点，不是规定。用户填写的值优先；脚本只在明显不合理时提示。confidence 表示这个数字有多硬：法规 > 厂家 > 惯例 > 可选。",
+  "note": "周期只是起点，不是规定。用户填写的值优先；脚本只在明显不合理时提示。Intervals are starting points only; user values always take precedence.",
   "rules": [
     {
-      "keywords": ["天平", "电子天平", "分析天平"],
+      "keywords": ["天平", "电子天平", "分析天平", "balance", "analytical balance", "scale"],
       "column": "下次检定",
+      "column_en": "Next Calibration",
       "months": 12,
       "confidence": "法规",
-      "basis": "计量检定通常 1 年，按当地计量院要求"
+      "confidence_en": "Regulatory",
+      "basis": "计量检定通常 1 年，按当地计量院要求",
+      "basis_en": "Annual metrology verification is typical; follow local requirements"
     },
     {
-      "keywords": ["HPLC", "液相", "气相", "质谱", "酶标仪", "分光", "qPCR", "荧光定量"],
+      "keywords": ["HPLC", "液相", "气相", "质谱", "酶标仪", "分光", "qPCR", "荧光定量", "lc-ms", "gc-ms", "mass spec", "plate reader", "spectrophotometer"],
       "column": "下次检定",
+      "column_en": "Next Calibration",
       "months": 12,
       "confidence": "惯例",
-      "basis": "分析仪器计量规程多为 1 年"
+      "confidence_en": "Convention",
+      "basis": "分析仪器计量规程多为 1 年",
+      "basis_en": "Analytical instruments are commonly verified annually"
     },
     {
-      "keywords": ["共聚焦", "显微镜", "荧光", "体视", "倒置"],
+      "keywords": ["共聚焦", "显微镜", "荧光", "体视", "倒置", "confocal", "microscope", "fluorescence", "two-photon", "stereoscope"],
       "column": "下次校准",
+      "column_en": "Next Calibration",
       "months": 12,
       "confidence": "惯例",
-      "basis": "光路与相机年度校准"
+      "confidence_en": "Convention",
+      "basis": "光路与相机年度校准",
+      "basis_en": "Annual optical alignment and camera calibration"
     },
     {
-      "keywords": ["行为", "旷场", "斯金纳", "条件位置", "水迷宫", "转棒", "Von Frey"],
+      "keywords": ["行为", "旷场", "斯金纳", "条件位置", "水迷宫", "转棒", "Von Frey", "behavior", "open field", "operant", "maze", "rotarod"],
       "column": "下次校准",
+      "column_en": "Next Calibration",
       "months": 12,
       "confidence": "惯例",
-      "basis": "刺激强度与相机几何标定"
+      "confidence_en": "Convention",
+      "basis": "刺激强度与相机几何标定",
+      "basis_en": "Stimulus intensity and camera geometry calibration"
     },
     {
-      "keywords": ["离心机"],
+      "keywords": ["离心机", "centrifuge", "microcentrifuge"],
       "column": "下次维护",
+      "column_en": "Next Maintenance",
       "months": 6,
       "confidence": "厂家",
-      "basis": "转子与密封检查，厂家多建议半年"
+      "confidence_en": "Manufacturer",
+      "basis": "转子与密封检查，厂家多建议半年",
+      "basis_en": "Rotor and seal inspection; manufacturers typically recommend every 6 months"
     },
     {
-      "keywords": ["PCR"],
+      "keywords": ["PCR", "thermocycler", "thermal cycler"],
       "column": "下次维护",
+      "column_en": "Next Maintenance",
       "months": 12,
       "confidence": "惯例",
-      "basis": "温度验证"
+      "confidence_en": "Convention",
+      "basis": "温度验证",
+      "basis_en": "Annual block temperature verification"
     },
     {
-      "keywords": ["-80", "超低温", "液氮", "冰箱"],
+      "keywords": ["-80", "超低温", "液氮", "冰箱", "freezer", "liquid nitrogen", "cryo", "fridge"],
       "column": "下次维护",
+      "column_en": "Next Maintenance",
       "months": 6,
       "confidence": "惯例",
-      "basis": "滤网清灰、断电报警测试、液位"
+      "confidence_en": "Convention",
+      "basis": "滤网清灰、断电报警测试、液位",
+      "basis_en": "Filter cleaning, power-failure alarm test, and level check"
     },
     {
-      "keywords": ["灭菌", "高压", "气瓶", "通风柜", "生物安全柜"],
+      "keywords": ["灭菌", "高压", "气瓶", "通风柜", "生物安全柜", "autoclave", "fume hood", "biosafety cabinet", "gas cylinder", "bsc"],
       "column": "下次年检",
+      "column_en": "Next Inspection",
       "months": 12,
       "confidence": "法规",
-      "basis": "特种设备或生物安全年检，不可省"
+      "confidence_en": "Regulatory",
+      "basis": "特种设备或生物安全年检，不可省",
+      "basis_en": "Mandatory annual safety or biosafety certification"
     },
     {
-      "keywords": ["切片机"],
+      "keywords": ["切片机", "cryostat", "microtome", "vibratome"],
       "column": "下次维护",
+      "column_en": "Next Maintenance",
       "months": 12,
       "confidence": "惯例",
-      "basis": "刀架与传动维护"
+      "confidence_en": "Convention",
+      "basis": "刀架与传动维护",
+      "basis_en": "Blade holder and drive maintenance"
     },
     {
-      "keywords": ["工作站", "服务器", "GPU", "电脑", "计算"],
+      "keywords": ["工作站", "服务器", "GPU", "电脑", "计算", "workstation", "server", "compute", "cluster"],
       "column": "下次维护",
+      "column_en": "Next Maintenance",
       "months": 12,
       "confidence": "可选",
-      "basis": "清灰换硅脂、驱动更新；没有校准要求时可以不填"
+      "confidence_en": "Optional",
+      "basis": "清灰换硅脂、驱动更新；没有校准要求时可以不填",
+      "basis_en": "Dust cleaning, thermal paste, and driver updates; leave blank if unscheduled"
     }
   ]
 }
