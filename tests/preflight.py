@@ -211,6 +211,7 @@ REPO_ONLY_ALLOWED = {
     ".gitattributes",
     "SECURITY.md",
     "platforms/codex/SECURITY.md",
+    "platforms/codex/assets/logo.svg",
     *REPO_REQUIRED_TESTS,
     *REPO_REQUIRED_PLATFORM_FILES,
     "docs/social-preview-1280x640.png",
